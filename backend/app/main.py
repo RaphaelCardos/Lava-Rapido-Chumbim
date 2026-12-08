@@ -1,23 +1,34 @@
 """API do lava jato. Rode com:  uvicorn app.main:app --reload
 
-São só 3 rotas:
-  GET  /api/servicos                          -> lista os serviços e preços
-  GET  /api/horarios?servico_id=1&dia=AAAA-MM-DD -> horários livres no dia
-  POST /api/agendamentos                      -> cria um agendamento
+Rotas:
+  GET    /api/servicos                                      -> lista os serviços e preços
+  GET    /api/horarios?servico_id=1&dia=AAAA-MM-DD          -> horários livres no dia
+  GET    /api/disponibilidade?servico_id=1&inicio=AAAA-MM-DD -> quantos horários livres por dia
+  POST   /api/agendamentos                                  -> cria um agendamento
+  GET    /api/agendamentos?telefone=11987654321             -> próximos agendamentos do cliente
+  DELETE /api/agendamentos/{id}?telefone=11987654321        -> cancela um agendamento
 Documentação automática em http://localhost:8000/docs
 """
 
+import re
 from contextlib import asynccontextmanager
 from datetime import date, timedelta
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from . import horarios
 from .db import Base, engine, get_db
 from .horarios import horarios_livres
 from .models import Agendamento, Servico
-from .schemas import AgendamentoIn, AgendamentoOut, ServicoOut
+from .schemas import AgendamentoIn, AgendamentoOut, DiaDisponivel, ServicoOut
+
+
+def agora():
+    # Passa pelo módulo para os testes conseguirem "congelar" o relógio.
+    return horarios.agora()
 
 # (nome, preço em centavos, duração em minutos)
 SERVICOS_INICIAIS = [
@@ -41,6 +52,15 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(title="Lava Jato", lifespan=lifespan)
 
+# O app no celular chama a API direto (não precisa de CORS), mas a versão web do
+# Expo (`npm run web`, porta 8081) roda no navegador, que exige essa liberação.
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:8081", "http://localhost:5173"],
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 
 @app.get("/api/servicos", response_model=list[ServicoOut])
 def listar_servicos(db: Session = Depends(get_db)):
@@ -60,6 +80,49 @@ def listar_horarios(servico_id: int, dia: date, db: Session = Depends(get_db)) -
     return [h.isoformat() for h in horarios_livres(db, dia, servico)]
 
 
+@app.get("/api/disponibilidade", response_model=list[DiaDisponivel])
+def listar_disponibilidade(
+    servico_id: int,
+    inicio: date,
+    dias: int = Query(default=14, ge=1, le=31),
+    db: Session = Depends(get_db),
+):
+    """Quantos horários livres tem cada dia. O app usa isso para apagar os dias lotados."""
+    servico = buscar_servico(db, servico_id)
+    resultado = []
+    for i in range(dias):
+        dia = inicio + timedelta(days=i)
+        resultado.append(DiaDisponivel(dia=dia, livres=len(horarios_livres(db, dia, servico))))
+    return resultado
+
+
+def so_digitos(telefone: str) -> str:
+    """'(11) 98765-4321' -> '11987654321'. Assim o mesmo número sempre bate na busca."""
+    return re.sub(r"\D", "", telefone)
+
+
+@app.get("/api/agendamentos", response_model=list[AgendamentoOut])
+def meus_agendamentos(telefone: str, db: Session = Depends(get_db)):
+    """Próximos agendamentos de um cliente, buscados pelo telefone."""
+    return db.scalars(
+        select(Agendamento)
+        .where(Agendamento.cliente_telefone == so_digitos(telefone), Agendamento.fim > agora())
+        .order_by(Agendamento.inicio)
+    ).all()
+
+
+@app.delete("/api/agendamentos/{agendamento_id}", status_code=204)
+def cancelar_agendamento(agendamento_id: int, telefone: str, db: Session = Depends(get_db)):
+    agendamento = db.get(Agendamento, agendamento_id)
+    # Só cancela quem sabe o telefone usado no agendamento (senão qualquer um apagaria pelo id).
+    if agendamento is None or agendamento.cliente_telefone != so_digitos(telefone):
+        raise HTTPException(status_code=404, detail="Agendamento não encontrado")
+    if agendamento.inicio <= agora():
+        raise HTTPException(status_code=409, detail="Esse agendamento já começou")
+    db.delete(agendamento)
+    db.commit()
+
+
 @app.post("/api/agendamentos", response_model=AgendamentoOut, status_code=201)
 def criar_agendamento(dados: AgendamentoIn, db: Session = Depends(get_db)):
     servico = buscar_servico(db, dados.servico_id)
@@ -72,7 +135,7 @@ def criar_agendamento(dados: AgendamentoIn, db: Session = Depends(get_db)):
     agendamento = Agendamento(
         servico_id=servico.id,
         cliente_nome=dados.cliente_nome,
-        cliente_telefone=dados.cliente_telefone,
+        cliente_telefone=so_digitos(dados.cliente_telefone),
         placa=dados.placa.upper().replace("-", ""),
         inicio=inicio,
         fim=inicio + timedelta(minutes=servico.duracao_minutos),

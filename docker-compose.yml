@@ -7,9 +7,12 @@ services:
       POSTGRES_PASSWORD: lavajato
       POSTGRES_DB: lavajato
     ports:
-      - "5432:5432"
+      # Porta 5433 no computador, para não brigar com um PostgreSQL já instalado (que usa a 5432).
+      - "5433:5432"
     volumes:
       - dados:/var/lib/postgresql/data
+      # Na primeira vez, também cria o banco lavajato_test (usado pelo pytest).
+      - ./backend/criar-banco-de-testes.sql:/docker-entrypoint-initdb.d/criar-banco-de-testes.sql:ro
 
 volumes:
   dados:

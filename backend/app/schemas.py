@@ -1,6 +1,6 @@
 """Formatos de entrada e saída da API (validação feita pelo Pydantic)."""
 
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -12,6 +12,11 @@ class ServicoOut(BaseModel):
     nome: str
     preco_centavos: int
     duracao_minutos: int
+
+
+class DiaDisponivel(BaseModel):
+    dia: date
+    livres: int  # quantos horários ainda dá para agendar nesse dia
 
 
 class AgendamentoIn(BaseModel):

@@ -39,3 +39,24 @@ def test_servico_longo_nao_sobrepoe(client):
 
 def test_fora_do_expediente(client):
     assert agendar(client, 1, f"{SEGUNDA}T19:00:00").status_code == 409
+
+
+def test_disponibilidade_por_dia(client):
+    dias = client.get("/api/disponibilidade", params={"servico_id": 1, "inicio": SEGUNDA, "dias": 7}).json()
+    assert len(dias) == 7
+    assert dias[0] == {"dia": SEGUNDA, "livres": 20}   # 8:00 até 17:30, de 30 em 30
+    assert dias[6] == {"dia": DOMINGO, "livres": 0}
+
+
+def test_meus_agendamentos_e_cancelar(client):
+    criado = agendar(client, 1, f"{SEGUNDA}T09:00:00").json()
+    # O telefone foi salvo com máscara diferente, mas a busca acha mesmo assim.
+    meus = client.get("/api/agendamentos", params={"telefone": "(11) 98888-7777"}).json()
+    assert [a["id"] for a in meus] == [criado["id"]]
+    assert client.get("/api/agendamentos", params={"telefone": "11900000000"}).json() == []
+
+    # Telefone errado não cancela; o certo cancela e libera a vaga.
+    url = f"/api/agendamentos/{criado['id']}"
+    assert client.delete(url, params={"telefone": "11900000000"}).status_code == 404
+    assert client.delete(url, params={"telefone": "11988887777"}).status_code == 204
+    assert client.get("/api/agendamentos", params={"telefone": "11988887777"}).json() == []
