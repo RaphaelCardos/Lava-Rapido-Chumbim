@@ -1,0 +1,182 @@
+/* ------------------------------------------------------------------
+   Cores e medidas usadas no site inteiro (mude aqui para trocar o visual)
+   ------------------------------------------------------------------ */
+:root {
+  --azul: #0b63ce;
+  --azul-escuro: #0a2540;
+  --azul-claro: #e8f1fc;
+  --agua: #19b5c9;
+  --verde: #1f9d55;
+  --vermelho: #c62828;
+  --texto: #1b2733;
+  --suave: #5b6b7b;
+  --borda: #d6e0ea;
+  --fundo: #f3f7fb;
+  --branco: #fff;
+  --raio: 14px;
+  --sombra: 0 1px 2px rgba(10, 37, 64, .06), 0 6px 20px rgba(10, 37, 64, .06);
+}
+
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  background: var(--fundo);
+  color: var(--texto);
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+button, input { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 3px solid rgba(11, 99, 206, .35); outline-offset: 2px; }
+
+.conteudo { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+.suave { color: var(--suave); }
+.pequeno { font-size: .85rem; }
+
+/* ---------------- Topo e hero ---------------- */
+.topo { background: var(--azul-escuro); color: #fff; }
+.topo-linha { display: flex; justify-content: space-between; align-items: center; height: 56px; }
+.marca { font-weight: 800; font-size: 1.15rem; letter-spacing: -.01em; }
+.topo-info { font-size: .9rem; opacity: .8; }
+
+.hero {
+  background: linear-gradient(135deg, var(--azul-escuro) 0%, var(--azul) 60%, var(--agua) 100%);
+  color: #fff;
+  padding: 40px 0 88px;
+}
+.hero h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 4vw, 2.4rem); letter-spacing: -.02em; }
+.hero p { margin: 0; opacity: .9; font-size: 1.05rem; }
+
+/* O conteúdo "sobe" por cima do hero */
+.hero + main { margin-top: -56px; }
+main { padding-bottom: 40px; }
+
+/* ---------------- Layout em duas colunas ---------------- */
+.grade { display: grid; grid-template-columns: 1fr 300px; gap: 20px; align-items: start; }
+.passos { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+
+.cartao {
+  background: var(--branco);
+  border-radius: var(--raio);
+  box-shadow: var(--sombra);
+  padding: 22px;
+  scroll-margin-top: 16px;
+}
+.cartao.bloqueado { opacity: .6; }
+
+.titulo-passo { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; font-size: 1.1rem; }
+.bolinha {
+  display: inline-grid; place-items: center;
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--borda); color: var(--suave);
+  font-size: .9rem; font-weight: 700;
+}
+.bolinha.atual { background: var(--azul); color: #fff; }
+.bolinha.feito { background: var(--verde); color: #fff; }
+
+/* ---------------- Passo 1: serviços ---------------- */
+.servicos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
+.servico {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px;
+  text-align: left; padding: 16px;
+  background: var(--branco); border: 2px solid var(--borda); border-radius: 12px;
+  transition: border-color .15s, box-shadow .15s, transform .15s;
+}
+.servico:hover { border-color: var(--azul); transform: translateY(-2px); box-shadow: var(--sombra); }
+.servico.ativo { border-color: var(--azul); background: var(--azul-claro); }
+.servico-icone { font-size: 1.6rem; }
+.servico-nome { font-weight: 700; font-size: 1.02rem; }
+.servico-desc { color: var(--suave); font-size: .88rem; flex: 1; }
+.servico-rodape { display: flex; justify-content: space-between; width: 100%; margin-top: 8px; font-size: .9rem; color: var(--suave); }
+.servico-rodape b { color: var(--azul); font-size: 1.05rem; }
+
+/* ---------------- Passo 2: dias e horários ---------------- */
+.dias { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 8px; margin-bottom: 8px; scroll-snap-type: x mandatory; }
+.dia {
+  flex: 0 0 64px; scroll-snap-align: start;
+  display: flex; flex-direction: column; align-items: center;
+  padding: 8px 0; border: 2px solid var(--borda); border-radius: 12px; background: var(--branco);
+  transition: border-color .15s;
+}
+.dia:hover { border-color: var(--azul); }
+.dia.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
+.dia-semana { font-size: .75rem; text-transform: capitalize; opacity: .8; }
+.dia-numero { font-size: 1.3rem; font-weight: 800; line-height: 1.2; }
+.dia-mes { font-size: .75rem; text-transform: capitalize; opacity: .8; }
+
+.grupo-horarios h3 { margin: 12px 0 8px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--suave); }
+.horarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: 8px; }
+.horario {
+  padding: 10px 0; border: 1.5px solid var(--borda); border-radius: 10px; background: var(--branco);
+  font-weight: 600; transition: border-color .15s, background .15s;
+}
+.horario:hover { border-color: var(--azul); background: var(--azul-claro); }
+.horario.ativo { background: var(--azul); border-color: var(--azul); color: #fff; }
+
+/* ---------------- Passo 3: formulário ---------------- */
+.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.campo { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.campo > span { font-size: .88rem; font-weight: 600; }
+.campo input {
+  width: 100%; padding: 11px 12px;
+  border: 1.5px solid var(--borda); border-radius: 10px; background: var(--branco);
+  transition: border-color .15s;
+}
+.campo input:focus { border-color: var(--azul); outline: none; box-shadow: 0 0 0 3px rgba(11, 99, 206, .15); }
+.campo.com-erro input { border-color: var(--vermelho); }
+.campo small { color: var(--vermelho); font-size: .8rem; }
+input.placa { text-transform: uppercase; letter-spacing: .12em; font-weight: 700; }
+
+.botao-principal {
+  width: 100%; padding: 14px; margin-top: 4px;
+  border: 0; border-radius: 12px;
+  background: var(--azul); color: #fff; font-weight: 700; font-size: 1.02rem;
+  transition: background .15s, transform .1s;
+}
+.botao-principal:hover { background: #0952ab; }
+.botao-principal:active { transform: scale(.99); }
+.botao-principal:disabled { opacity: .7; cursor: wait; }
+
+/* ---------------- Avisos ---------------- */
+.aviso { background: var(--azul-claro); color: var(--azul-escuro); padding: 12px 14px; border-radius: 10px; margin: 8px 0 0; }
+.aviso.erro { background: #fdecec; color: var(--vermelho); margin: 0; }
+
+/* ---------------- Resumo (coluna da direita) ---------------- */
+.resumo { position: sticky; top: 16px; }
+.resumo h2 { margin: 0 0 12px; font-size: 1.1rem; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; margin: 0; }
+dt { color: var(--suave); font-size: .9rem; }
+dd { margin: 0; text-align: right; font-weight: 600; }
+.total { display: flex; justify-content: space-between; align-items: baseline; border-top: 1px dashed var(--borda); margin-top: 16px; padding-top: 14px; }
+.total b { font-size: 1.4rem; color: var(--azul); }
+
+/* ---------------- Confirmação ---------------- */
+.confirmacao { max-width: 480px; margin: 40px auto 0; text-align: center; padding: 32px 28px; }
+.confirmacao h1 { margin: 12px 0 4px; font-size: 1.5rem; }
+.confirmacao dl { text-align: left; margin: 24px 0 8px; padding: 16px; background: var(--fundo); border-radius: 12px; }
+.check {
+  display: inline-grid; place-items: center; width: 64px; height: 64px; border-radius: 50%;
+  background: var(--verde); color: #fff; font-size: 2rem; font-weight: 700;
+  animation: aparecer .35s ease-out;
+}
+@keyframes aparecer { from { transform: scale(.5); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.placa-tag {
+  display: inline-block; padding: 2px 8px; border: 2px solid var(--azul-escuro); border-radius: 6px;
+  font-family: ui-monospace, monospace; letter-spacing: .1em; background: #fff;
+}
+
+/* ---------------- Rodapé ---------------- */
+.rodape { border-top: 1px solid var(--borda); padding: 20px 0; color: var(--suave); font-size: .88rem; }
+.rodape .conteudo { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+/* ---------------- Celular ---------------- */
+@media (max-width: 800px) {
+  .grade { grid-template-columns: 1fr; }
+  .resumo { position: static; order: 2; }
+  .topo-info { display: none; }
+}
+@media (max-width: 480px) {
+  .duas-colunas { grid-template-columns: 1fr; gap: 0; }
+  .cartao { padding: 18px; }
+}
