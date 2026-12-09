@@ -63,3 +63,20 @@ export function saudacao() {
   const h = new Date().getHours()
   return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'
 }
+
+/** "2027-01-04" + 3 -> "2027-01-07" (também aceita número negativo). */
+export const somarDias = (dia: string, dias: number) => {
+  const d = paraData(dia)
+  return isoDoDia(new Date(d.getFullYear(), d.getMonth(), d.getDate() + dias))
+}
+
+/** Segunda-feira da semana do dia. */
+export const inicioDaSemana = (dia: string) => somarDias(dia, -((paraData(dia).getDay() + 6) % 7))
+
+/** "R$ 40,00" ou "40,5" -> 4050 centavos (null se não for um valor). */
+export function paraCentavos(texto: string): number | null {
+  const limpo = texto.replace(/[^\d,.]/g, '').replace(/\.(?=\d{3}(\D|$))/g, '').replace(',', '.')
+  if (!limpo) return null
+  const valor = Math.round(Number(limpo) * 100)
+  return Number.isFinite(valor) && valor >= 0 ? valor : null
+}

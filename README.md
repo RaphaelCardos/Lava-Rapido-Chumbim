@@ -108,6 +108,24 @@ O app e o site mostram o botão em três lugares: tela de login (link pequeno), 
 e depois de agendar ("Avisar no WhatsApp", já com serviço, dia, hora, placa e código escritos).
 Com `WHATSAPP = ""` o botão some.
 
+### Painel do administrador (site)
+
+Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê a aba **Painel**:
+
+- **Agenda:** a semana inteira, com o telefone de cada cliente (toque para chamar no WhatsApp com
+  um lembrete pronto). Em cada carro: *Concluído* (escolhe Pix, dinheiro ou cartão), *Faltou* ou
+  *Cancelar*. O botão *Encaixe* agenda para quem ligou ou chegou sem marcar.
+- **Financeiro:** recebido, a receber, carros lavados, ticket médio e faltas, por período, com
+  totais por serviço, forma de pagamento e dia. Só conta como recebido o que foi marcado *Concluído*.
+- **Clientes:** todo mundo que tem conta ou já agendou, quanto gastou, lavagens, faltas e próxima visita.
+- **Serviços:** muda preço, duração, descrição e ícone, cria serviço novo ou tira do ar.
+  O preço fica guardado em cada agendamento, então mudar o preço não muda o histórico.
+
+Mais administradores: variável `ADMIN_TELEFONES` no Render (ex.: `28999998888,28988887777`).
+O telefone não é confirmado por SMS, então **crie a conta do dono antes de divulgar o site**:
+depois disso ninguém mais consegue criar outra conta com o mesmo número.
+As rotas ficam em `backend/app/admin.py` (`/api/admin/...`) e respondem 403 para quem não é administrador.
+
 ## Como rodar
 
 Precisa de: Python 3.11+, Node 20+ e PostgreSQL (ou Docker).

@@ -88,7 +88,8 @@ def cabecalho(token):
 def test_cadastro_e_login(client):
     criado = cadastrar(client)
     assert criado.status_code == 201
-    assert criado.json()["cliente"] == {"id": 1, "nome": "Maria Souza", "telefone": "11988887777", "placa": "ABC1D23"}
+    assert criado.json()["cliente"] == {"id": 1, "nome": "Maria Souza", "telefone": "11988887777", "placa": "ABC1D23",
+                                         "admin": False}
     assert cadastrar(client).status_code == 409  # mesmo telefone
 
     assert client.post("/api/auth/login", json={"telefone": "11988887777", "senha": "errada"}).status_code == 401
@@ -144,3 +145,70 @@ def test_agendar_logado_ver_e_cancelar(client):
 def test_sem_login_exige_dados(client):
     resposta = client.post("/api/agendamentos", json={"servico_id": 1, "inicio": f"{SABADO}T09:00:00"})
     assert resposta.status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# Painel do administrador
+# ---------------------------------------------------------------------------
+ADMIN = "11900001111"
+
+
+def entrar_como_admin(client, monkeypatch):
+    from app import config
+    monkeypatch.setattr(config.settings, "admin_telefones", ADMIN)
+    r = client.post("/api/auth/cadastro", json={
+        "nome": "Chumbinho", "telefone": ADMIN, "placa": "AAA1A11", "senha": "segredo123"})
+    assert r.json()["cliente"]["admin"] is True
+    return cabecalho(r.json()["token"])
+
+
+def test_painel_so_para_admin(client, monkeypatch):
+    assert client.get("/api/admin/clientes").status_code == 401             # sem login
+    comum = cadastrar(client).json()["token"]
+    assert client.get("/api/admin/clientes", headers=cabecalho(comum)).status_code == 403
+    adm = entrar_como_admin(client, monkeypatch)
+    assert client.get("/api/admin/clientes", headers=adm).status_code == 200
+
+
+def test_agenda_e_financeiro(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    agendar(client, 1, f"{SABADO}T09:00:00")                      # R$ 40
+    agendar(client, 2, f"{SABADO}T10:00:00", "XYZ1234")           # R$ 70
+    agendar(client, 3, f"{DOMINGO}T10:00:00", "DEF5678")          # R$ 100
+
+    # Mudar o preço depois não muda o que já foi agendado.
+    servico = client.get("/api/admin/servicos", headers=adm).json()[0]
+    novo = {**servico, "preco_centavos": 5000}
+    assert client.put(f"/api/admin/servicos/{servico['id']}", json=novo, headers=adm).json()["preco_centavos"] == 5000
+
+    agenda = client.get("/api/admin/agenda", params={"inicio": SABADO, "dias": 2}, headers=adm).json()
+    assert [(a["placa"], a["preco_centavos"], a["cliente_telefone"]) for a in agenda] == [
+        ("ABC1D23", 4000, "11988887777"), ("XYZ1234", 7000, "11988887777"), ("DEF5678", 10000, "11988887777")]
+
+    # Concluir exige forma de pagamento
+    url = f"/api/admin/agendamentos/{agenda[0]['id']}"
+    assert client.patch(url, json={"status": "concluido"}, headers=adm).status_code == 422
+    assert client.patch(url, json={"status": "concluido", "forma_pagamento": "pix"}, headers=adm).status_code == 200
+    client.patch(f"/api/admin/agendamentos/{agenda[1]['id']}", json={"status": "faltou"}, headers=adm)
+
+    fin = client.get("/api/admin/financeiro", params={"inicio": SABADO, "fim": DOMINGO}, headers=adm).json()
+    assert (fin["recebido_centavos"], fin["atendimentos"], fin["faltas"], fin["perdido_centavos"]) == (4000, 1, 1, 7000)
+    assert fin["a_receber_centavos"] == 10000
+    assert fin["por_pagamento"] == [{"nome": "Pix", "quantidade": 1, "total_centavos": 4000}]
+
+    # Quem faltou libera a vaga; cancelar apaga.
+    assert client.delete(f"/api/admin/agendamentos/{agenda[2]['id']}", headers=adm).status_code == 204
+    clientes = client.get("/api/admin/clientes", headers=adm).json()
+    joao = next(c for c in clientes if c["telefone"] == "11988887777")
+    assert (joao["agendamentos"], joao["concluidos"], joao["faltas"], joao["gasto_centavos"]) == (2, 1, 1, 4000)
+
+
+def test_encaixe_pelo_admin(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    dados = {"servico_id": 1, "inicio": f"{SABADO}T08:00:00",
+             "cliente_nome": "Pedro", "cliente_telefone": "(11) 97777-6666", "placa": "pqr1234"}
+    r = client.post("/api/admin/agendamentos", json=dados, headers=adm)
+    assert r.status_code == 201 and r.json()["tem_conta"] is False and r.json()["placa"] == "PQR1234"
+    client.post("/api/admin/agendamentos", json=dados, headers=adm)
+    assert client.post("/api/admin/agendamentos", json=dados, headers=adm).status_code == 409  # lotou
+

@@ -20,6 +20,13 @@ COLUNAS_NOVAS = [
     "ALTER TABLE servicos ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS cliente_id INTEGER REFERENCES clientes(id)",
     "CREATE INDEX IF NOT EXISTS ix_agendamentos_cliente_id ON agendamentos (cliente_id)",
+    # Painel do administrador
+    "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS preco_centavos INTEGER NOT NULL DEFAULT 0",
+    "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'agendado'",
+    "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS forma_pagamento VARCHAR(20)",
+    # Agendamentos antigos (de antes do preço ser copiado) ficam com o preço atual do serviço.
+    "UPDATE agendamentos a SET preco_centavos = s.preco_centavos FROM servicos s "
+    "WHERE a.servico_id = s.id AND a.preco_centavos = 0",
 ]
 
 

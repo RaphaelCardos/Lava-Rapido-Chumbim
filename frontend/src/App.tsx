@@ -12,6 +12,7 @@ import { Entrar } from './telas/Entrar'
 import { Inicio } from './telas/Inicio'
 import { MeusHorarios } from './telas/MeusHorarios'
 import { Perfil } from './telas/Perfil'
+import { Painel } from './telas/painel/Painel'
 
 // A abertura aparece uma vez por visita (não a cada recarregar a página).
 const CHAVE_ABERTURA = 'lavajato.abertura-vista'
@@ -21,6 +22,8 @@ const ABAS = [
   { caminho: '/horarios', texto: 'Meus horários', icone: 'calendar' },
   { caminho: '/perfil', texto: 'Perfil', icone: 'person-circle' },
 ]
+// Só para o administrador (a API também confere: quem não é admin recebe "acesso negado").
+const ABA_PAINEL = { caminho: '/painel', texto: 'Painel', icone: 'briefcase' }
 
 /** Troca de endereço logo depois de desenhar (sem deixar a tela atual no histórico). */
 function Redirecionar({ para }: { para: string }) {
@@ -53,7 +56,9 @@ export default function App() {
     '/agendar': () => <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />,
     '/horarios': () => <MeusHorarios />,
     '/perfil': () => <Perfil />,
+    ...(cliente.admin ? { '/painel': () => <Painel aba={rota.params.get('aba')} /> } : {}),
   }
+  const abas = cliente.admin ? [ABA_PAINEL, ...ABAS] : ABAS
   const tela = telas[rota.caminho]
   if (!tela) return <Redirecionar para="/inicio" />
 
@@ -66,7 +71,7 @@ export default function App() {
             <img src="/logo-principal.jpg" alt="Lava Jato do Chumbinho" width={1200} height={684} />
           </a>
           <nav className="topo-menu" aria-label="Menu principal">
-            {ABAS.map((aba) => (
+            {abas.map((aba) => (
               <a key={aba.caminho} href={`#${aba.caminho}`} aria-current={rota.caminho === aba.caminho ? 'page' : undefined}>
                 {aba.texto}
               </a>
@@ -83,7 +88,7 @@ export default function App() {
 
       {/* No celular: abas fixas embaixo, como no app */}
       <nav className="abas" aria-label="Abas">
-        {ABAS.map((aba) => (
+        {abas.map((aba) => (
           <a key={aba.caminho} href={`#${aba.caminho}`} aria-current={rota.caminho === aba.caminho ? 'page' : undefined}>
             <Icone nome={aba.icone} tamanho={24} />
             <span>{aba.texto}</span>

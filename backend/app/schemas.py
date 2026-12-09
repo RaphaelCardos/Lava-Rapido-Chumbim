@@ -81,6 +81,7 @@ class ClienteOut(BaseModel):
     nome: str
     telefone: str
     placa: str
+    admin: bool = False  # True = vê o Painel do administrador
 
 
 class PerfilIn(BaseModel):

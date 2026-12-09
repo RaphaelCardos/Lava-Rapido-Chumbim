@@ -16,6 +16,7 @@ import secrets
 from fastapi import Depends, Header, HTTPException
 from sqlalchemy.orm import Session
 
+from .config import telefones_admin
 from .db import get_db
 from .models import Cliente, Sessao
 
@@ -69,4 +70,11 @@ def cliente_logado(cliente: Cliente | None = Depends(cliente_opcional)) -> Clien
     """Para rotas que exigem login (use com Depends)."""
     if cliente is None:
         raise HTTPException(status_code=401, detail="Entre na sua conta para continuar.")
+    return cliente
+
+
+def admin_logado(cliente: Cliente = Depends(cliente_logado)) -> Cliente:
+    """Para as rotas do painel: só o administrador passa."""
+    if cliente.telefone not in telefones_admin():
+        raise HTTPException(status_code=403, detail="Área só para o administrador.")
     return cliente

@@ -37,6 +37,7 @@ export interface Cliente {
   nome: string
   telefone: string // só números
   placa: string
+  admin?: boolean // true = vê o Painel do administrador
 }
 
 export interface Sessao {
@@ -134,3 +135,70 @@ export const agendar = (dados: { servico_id: number; inicio: string; placa?: str
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
 export const meusAgendamentos = () => chamar<Agendamento[]>('/api/me/agendamentos')
 export const cancelarAgendamento = (id: number) => chamar<void>(`/api/me/agendamentos/${id}`, { method: 'DELETE' })
+
+// ---------------------------------------------------------------------------
+// Painel do administrador (a API recusa com 403 quem não for administrador)
+// ---------------------------------------------------------------------------
+export type Status = 'agendado' | 'concluido' | 'faltou'
+export type FormaPagamento = 'dinheiro' | 'pix' | 'cartao'
+
+export interface ItemAgenda extends Agendamento {
+  cliente_telefone: string
+  preco_centavos: number // preço na hora de agendar
+  status: Status
+  forma_pagamento: FormaPagamento | null
+  tem_conta: boolean
+}
+
+export interface LinhaFinanceiro {
+  nome: string
+  quantidade: number
+  total_centavos: number
+}
+
+export interface Financeiro {
+  recebido_centavos: number
+  a_receber_centavos: number
+  atendimentos: number
+  ticket_medio_centavos: number
+  faltas: number
+  perdido_centavos: number
+  sem_baixa: number
+  por_servico: LinhaFinanceiro[]
+  por_pagamento: LinhaFinanceiro[]
+  por_dia: LinhaFinanceiro[]
+}
+
+export interface ClienteResumo {
+  nome: string
+  telefone: string
+  placa: string
+  tem_conta: boolean
+  agendamentos: number
+  concluidos: number
+  faltas: number
+  gasto_centavos: number
+  ultima_visita: string | null
+  proximo: string | null
+}
+
+export interface ServicoAdmin extends Servico {
+  ativo: boolean
+}
+export type ServicoAdminIn = Omit<ServicoAdmin, 'id'>
+
+export const admin = {
+  agenda: (inicio: string, dias = 7) => chamar<ItemAgenda[]>(`/api/admin/agenda?inicio=${inicio}&dias=${dias}`),
+  encaixar: (dados: { servico_id: number; inicio: string; cliente_nome: string; cliente_telefone: string; placa: string }) =>
+    chamar<ItemAgenda>('/api/admin/agendamentos', json('POST', dados)),
+  mudarStatus: (id: number, status: Status, forma_pagamento: FormaPagamento | null = null) =>
+    chamar<ItemAgenda>(`/api/admin/agendamentos/${id}`, json('PATCH', { status, forma_pagamento })),
+  cancelar: (id: number) => chamar<void>(`/api/admin/agendamentos/${id}`, { method: 'DELETE' }),
+  financeiro: (inicio: string, fim: string) => chamar<Financeiro>(`/api/admin/financeiro?inicio=${inicio}&fim=${fim}`),
+  clientes: () => chamar<ClienteResumo[]>('/api/admin/clientes'),
+  servicos: () => chamar<ServicoAdmin[]>('/api/admin/servicos'),
+  criarServico: (dados: ServicoAdminIn) => chamar<ServicoAdmin>('/api/admin/servicos', json('POST', dados)),
+  salvarServico: (id: number, dados: ServicoAdminIn) =>
+    chamar<ServicoAdmin>(`/api/admin/servicos/${id}`, json('PUT', dados)),
+}
+

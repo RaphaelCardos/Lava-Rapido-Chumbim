@@ -5,6 +5,7 @@ from datetime import datetime
 from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
+from .config import telefones_admin
 from .db import Base
 
 
@@ -29,6 +30,11 @@ class Cliente(Base):
     placa: Mapped[str] = mapped_column(String(7))
     senha_hash: Mapped[str] = mapped_column(String(200))  # NUNCA guardamos a senha em si
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    @property
+    def admin(self) -> bool:
+        """Administrador = telefone está na lista do config.py (não fica guardado no banco)."""
+        return self.telefone in telefones_admin()
 
 
 class Sessao(Base):
@@ -57,4 +63,14 @@ class Agendamento(Base):
     inicio: Mapped[datetime] = mapped_column(DateTime, index=True)
     fim: Mapped[datetime] = mapped_column(DateTime, index=True)
 
+    # Preço copiado na hora de agendar: se o preço do serviço mudar depois, o financeiro não muda.
+    preco_centavos: Mapped[int] = mapped_column(default=0)
+    # "agendado" -> o administrador marca "concluido" (com a forma de pagamento) ou "faltou".
+    status: Mapped[str] = mapped_column(String(20), default="agendado")
+    forma_pagamento: Mapped[str | None] = mapped_column(String(20))  # dinheiro, pix ou cartao
+
     servico: Mapped[Servico] = relationship()
+
+    @property
+    def tem_conta(self) -> bool:
+        return self.cliente_id is not None

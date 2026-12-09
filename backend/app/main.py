@@ -29,7 +29,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
-from . import config, horarios
+from . import admin, config, horarios
 from .auth import cliente_logado, cliente_opcional, criar_sessao, gerar_hash, senha_confere
 from .db import get_db
 from .horarios import horarios_livres
@@ -66,6 +66,8 @@ app = FastAPI(title=config.NOME_DA_LOJA, lifespan=lifespan)
 # Expo (porta 8081) e o site (porta 5173) rodam no navegador, que exige essa liberação.
 # Liberamos qualquer porta do próprio computador (localhost), útil em desenvolvimento,
 # e os sites do projeto no Render (https://lava-rapido-chumbim-1.onrender.com e parecidos).
+app.include_router(admin.rotas)  # /api/admin/... (painel do administrador, veja admin.py)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?|https://lava-rapido-chumbim[a-z0-9-]*\.onrender\.com",
@@ -237,6 +239,7 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         placa=placa,
         inicio=inicio,
         fim=inicio + timedelta(minutes=servico.duracao_minutos),
+        preco_centavos=servico.preco_centavos,
     )
     db.add(agendamento)
     db.commit()

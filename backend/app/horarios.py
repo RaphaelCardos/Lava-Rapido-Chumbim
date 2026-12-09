@@ -6,17 +6,19 @@ o horário está livre.
 """
 
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import CAPACIDADE, HORARIO_POR_DIA, INTERVALO_MINUTOS
+from .config import CAPACIDADE, FUSO, HORARIO_POR_DIA, INTERVALO_MINUTOS
 from .models import Agendamento, Servico
 
 
 def agora() -> datetime:
     """Separado numa função para os testes poderem "congelar" o relógio."""
-    return datetime.now().replace(second=0, microsecond=0)
+    # Hora de Brasília, sem fuso no objeto (os agendamentos são guardados assim também).
+    return datetime.now(ZoneInfo(FUSO)).replace(second=0, microsecond=0, tzinfo=None)
 
 
 def carros_ao_mesmo_tempo(agendamentos: list[Agendamento], inicio: datetime, fim: datetime) -> int:
@@ -40,7 +42,10 @@ def horarios_livres(db: Session, dia: date, servico: Servico) -> list[datetime]:
 
     # Busca no banco só os agendamentos daquele dia.
     do_dia = list(db.scalars(
-        select(Agendamento).where(Agendamento.inicio < fecha, Agendamento.fim > abre)
+        select(Agendamento).where(
+            Agendamento.inicio < fecha, Agendamento.fim > abre,
+            Agendamento.status != "faltou",  # quem faltou não ocupa a vaga
+        )
     ))
 
     livres = []

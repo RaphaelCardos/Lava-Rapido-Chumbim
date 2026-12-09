@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "postgresql+psycopg://lavajato:lavajato@localhost:5433/lavajato"
+    # Telefones extras de administradores, separados por vírgula (variável ADMIN_TELEFONES no Render).
+    admin_telefones: str = ""
 
     @field_validator("database_url")
     @classmethod
@@ -36,6 +38,21 @@ FORMAS_DE_PAGAMENTO = "Dinheiro, Pix ou cartão, no local"
 # WhatsApp da loja: só números, com 55 (Brasil) + DDD + número. Ex.: "5511987654321".
 # Vazio = o botão de WhatsApp some do app e do site.
 WHATSAPP = "5528999816819"
+
+# Fuso da loja. O servidor do Render usa o horário de Londres (UTC); sem isso,
+# às 18h daqui ele acharia que já são 21h e esconderia os horários da noite.
+FUSO = "America/Sao_Paulo"
+
+# Administradores: quem entrar com um desses telefones vê o Painel (agenda, financeiro, clientes).
+# O dono (número do WHATSAPP acima, sem o 55) já é administrador. Para outros, use a variável
+# ADMIN_TELEFONES no Render, ex.: "11987654321,11912345678".
+# IMPORTANTE: o telefone não é confirmado por SMS. Crie a sua conta com esse telefone antes de
+# divulgar o site; depois disso ninguém mais consegue criar outra conta com o mesmo número.
+def telefones_admin() -> set[str]:
+    numeros = {"".join(c for c in t if c.isdigit()) for t in settings.admin_telefones.split(",")}
+    dono = WHATSAPP[2:] if WHATSAPP.startswith("55") else WHATSAPP
+    return {n for n in numeros | {dono} if n}
+
 
 # Regras de agendamento
 # Horário de cada dia: dia da semana -> (abre, fecha). Dia que não está aqui = fechado.
