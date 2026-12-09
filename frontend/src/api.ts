@@ -1,5 +1,11 @@
 // Tudo que conversa com a API Python fica neste arquivo.
-// O Vite redireciona /api para http://localhost:8000 (veja vite.config.ts).
+//
+// Endereço da API:
+// - No computador (npm run dev): fica vazio, e o Vite redireciona /api para http://localhost:8000
+//   (veja vite.config.ts).
+// - No Render (site estático): defina VITE_API_URL nas variáveis do site, por exemplo
+//   https://lava-rapido-chumbim.onrender.com. O valor entra no site na hora do build.
+const API_URL = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
 // "Tipos" descrevem o formato dos dados que a API devolve.
 export interface Servico {
@@ -27,8 +33,8 @@ export interface Agendamento {
 }
 
 // Função genérica: faz a requisição e transforma erros da API em mensagens legíveis.
-async function chamar<T>(url: string, opcoes?: RequestInit): Promise<T> {
-  const resposta = await fetch(url, {
+async function chamar<T>(caminho: string, opcoes?: RequestInit): Promise<T> {
+  const resposta = await fetch(`${API_URL}${caminho}`, {
     ...opcoes,
     headers: { 'Content-Type': 'application/json' },
   })

@@ -1,29 +1,51 @@
-# Configuração do Render ("Blueprint"). Cria a API e o banco PostgreSQL de uma vez.
-# No painel do Render: New > Blueprint > escolha este repositório.
+# Descrição dos serviços do projeto no Render (exportada do painel e organizada).
+# Os serviços já existem e fazem deploy sozinhos a cada commit no GitHub.
+# Este arquivo serve de documentação; só é usado se você conectar um "Blueprint".
 # Documentação: https://render.com/docs/blueprint-spec
+version: "1"
+projects:
+  - name: Lava Jato
+    environments:
+      - name: Production
+        services:
+          # API (Python/FastAPI) -> https://lava-rapido-chumbim.onrender.com
+          - type: web
+            name: Lava-Rapido-Chumbim
+            runtime: python
+            plan: free
+            region: virginia # mesma região do banco
+            repo: https://github.com/RaphaelCardos/Lava-Rapido-Chumbim
+            rootDir: backend/
+            buildCommand: pip install -r requirements.txt
+            startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+            healthCheckPath: /api/loja
+            autoDeployTrigger: commit
+            envVars:
+              - key: DATABASE_URL
+                fromDatabase:
+                  name: lava-jato
+                  property: connectionString
 
-services:
-  - type: web
-    name: lava-jato-chumbinho-api # vira https://lava-jato-chumbinho-api.onrender.com (se o nome estiver livre)
-    runtime: python
-    plan: free
-    region: oregon # tem que ser a mesma região do banco
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
-    healthCheckPath: /api/loja # o Render chama essa rota para saber se a API subiu
-    envVars:
-      - key: PYTHON_VERSION
-        value: 3.14.10 # mesma versão usada no desenvolvimento
-      - key: DATABASE_URL
-        fromDatabase: # o Render coloca aqui o endereço do banco abaixo, sozinho
-          name: lava-jato-chumbinho-db
-          property: connectionString
+          # Site (React/Vite) -> https://lava-rapido-chumbim-1.onrender.com
+          - type: web
+            name: Lava-Rapido-Chumbim-1
+            runtime: static
+            repo: https://github.com/RaphaelCardos/Lava-Rapido-Chumbim
+            rootDir: frontend/
+            buildCommand: npm install && npm run build
+            staticPublishPath: dist
+            autoDeployTrigger: commit
+            envVars:
+              - key: VITE_API_URL # endereço da API acima; definido no painel
+                sync: false
 
-databases:
-  - name: lava-jato-chumbinho-db
-    databaseName: lavajato
-    user: lavajato
-    plan: free
-    region: oregon
-    postgresMajorVersion: "16" # mesma versão do docker-compose.yml
+        databases:
+          - name: lava-jato
+            databaseName: dblava
+            user: dblava_user
+            plan: free # ATENÇÃO: banco grátis expira 30 dias após a criação
+            region: virginia
+            postgresMajorVersion: "18"
+            ipAllowList:
+              - source: 0.0.0.0/0
+                description: everywhere

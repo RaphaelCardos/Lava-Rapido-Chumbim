@@ -3,11 +3,11 @@
     "preview": {
       "distribution": "internal",
       "android": { "buildType": "apk" },
-      "env": { "EXPO_PUBLIC_API_URL": "https://lava-jato-chumbinho-api.onrender.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://lava-rapido-chumbim.onrender.com" }
     },
     "production": {
       "autoIncrement": true,
-      "env": { "EXPO_PUBLIC_API_URL": "https://lava-jato-chumbinho-api.onrender.com" }
+      "env": { "EXPO_PUBLIC_API_URL": "https://lava-rapido-chumbim.onrender.com" }
     }
   },
   "submit": {

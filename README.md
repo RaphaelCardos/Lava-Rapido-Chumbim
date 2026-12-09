@@ -176,7 +176,7 @@ Para usar outro banco nos testes: `TEST_DATABASE_URL=postgresql+psycopg://... py
 1. Envie o código para o GitHub (`git push`).
 2. Em https://dashboard.render.com: **New > Blueprint**, escolha o repositório e confirme.
    O Render cria o banco `lava-jato-chumbinho-db` e a API `lava-jato-chumbinho-api`.
-3. Quando terminar, abra `https://lava-jato-chumbinho-api.onrender.com/api/loja`: tem que aparecer o nome da loja.
+3. Quando terminar, abra `https://lava-rapido-chumbim.onrender.com/api/loja`: tem que aparecer o nome da loja.
    (Se o nome já estava em uso, o Render dá outro endereço; troque-o em `mobile/eas.json`.)
 
 As tabelas e os serviços iniciais são criados sozinhos quando a API sobe.

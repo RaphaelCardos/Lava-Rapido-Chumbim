@@ -64,10 +64,11 @@ app = FastAPI(title=config.NOME_DA_LOJA, lifespan=lifespan)
 
 # O app no celular chama a API direto (não precisa de CORS), mas a versão web do
 # Expo (porta 8081) e o site (porta 5173) rodam no navegador, que exige essa liberação.
-# Liberamos qualquer porta do próprio computador (localhost), útil em desenvolvimento.
+# Liberamos qualquer porta do próprio computador (localhost), útil em desenvolvimento,
+# e os sites do projeto no Render (https://lava-rapido-chumbim-1.onrender.com e parecidos).
 app.add_middleware(
     CORSMiddleware,
-    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?|https://lava-rapido-chumbim[a-z0-9-]*\.onrender\.com",
     allow_methods=["*"],
     allow_headers=["*"],
 )
