@@ -1,6 +1,6 @@
 // Agendamento em uma tela só, no estilo dos apps de barbearia:
 //   serviço -> dia (fita que rola para o lado) -> horário -> confirmar.
-// Os dados do cliente vêm do perfil salvo; só pedimos se ainda não tiver.
+// Nome e placa vêm da conta logada. Dá para trocar a placa só para este agendamento.
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useEffect, useState, type ReactNode } from 'react'
@@ -16,7 +16,7 @@ import {
   type DiaDisponivel,
   type Servico,
 } from '@/api'
-import { Botao, Campo, Carregando, MensagemErro, detalhe } from '@/componentes'
+import { Botao, Campo, Carregando, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
 import {
   dataCurta,
   dataPorExtenso,
@@ -24,21 +24,18 @@ import {
   hora,
   isoDoDia,
   limparPlaca,
-  mascaraTelefone,
   mesCurto,
-  nomeValido,
   paraData,
   placaValida,
   reais,
-  telefoneValido,
 } from '@/formatar'
-import { perfilCompleto, usePerfil, type Perfil } from '@/perfil'
+import { useSessao } from '@/sessao'
 import { cores, espaco, raio } from '@/tema'
 
 export default function Agendar() {
   const params = useLocalSearchParams<{ servico?: string }>()
   const baixo = useSafeAreaInsets().bottom
-  const { perfil, salvar } = usePerfil()
+  const { cliente } = useSessao()
 
   const [servicos, setServicos] = useState<Servico[]>([])
   const [servico, setServico] = useState<Servico | null>(null)
@@ -46,9 +43,8 @@ export default function Agendar() {
   const [dia, setDia] = useState<string | null>(null)
   const [horarios, setHorarios] = useState<string[] | null>(null)
   const [horario, setHorario] = useState<string | null>(null)
-  const [dados, setDados] = useState<Perfil>(perfil)
-  const [editandoDados, setEditandoDados] = useState(!perfilCompleto(perfil))
-  const [tentouEnviar, setTentouEnviar] = useState(false)
+  const [placa, setPlaca] = useState(cliente?.placa ?? '')
+  const [trocandoPlaca, setTrocandoPlaca] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
@@ -115,31 +111,12 @@ export default function Agendar() {
     }
   }, [servico, dia, recarregar])
 
-  const erros = {
-    nome: tentouEnviar && !nomeValido(dados.nome) ? 'Informe seu nome.' : '',
-    telefone: tentouEnviar && !telefoneValido(dados.telefone) ? 'Ex.: (11) 98765-4321' : '',
-    placa: tentouEnviar && !placaValida(dados.placa) ? 'Use ABC1234 ou ABC1D23.' : '',
-  }
-
   async function confirmar() {
-    setTentouEnviar(true)
-    if (!servico || !horario) return
-    if (!perfilCompleto(dados)) {
-      setEditandoDados(true)
-      return
-    }
+    if (!servico || !horario || !placaValida(placa)) return
     setErro('')
     setEnviando(true)
     try {
-      const resultado = await agendar({
-        servico_id: servico.id,
-        inicio: horario,
-        cliente_nome: dados.nome.trim(),
-        cliente_telefone: dados.telefone,
-        placa: dados.placa,
-      })
-      await salvar(dados) // da próxima vez não precisa digitar de novo
-      setConfirmado(resultado)
+      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa }))
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
       setErro((e as Error).message)
@@ -166,13 +143,13 @@ export default function Agendar() {
               return (
                 <Pressable
                   key={s.id}
-                  onPress={() => s.id !== servico?.id && escolherServico(s)}
+                  onPress={() => !ativo && escolherServico(s)}
                   style={[estilos.servico, ativo && estilos.servicoAtivo]}
                   accessibilityState={{ selected: ativo }}
                 >
-                  <Ionicons name={detalhe(s).icone} size={22} color={ativo ? cores.dourado : cores.petroleo} />
-                  <Text style={[estilos.servicoNome, ativo && { color: cores.creme }]}>{s.nome}</Text>
-                  <Text style={[estilos.servicoInfo, ativo && { color: cores.dourado }]}>
+                  <Ionicons name={iconeDoServico(s.icone)} size={22} color={ativo ? cores.ciano : cores.textoSuave} />
+                  <Text style={estilos.servicoNome}>{s.nome}</Text>
+                  <Text style={[estilos.servicoInfo, ativo && { color: cores.gelo }]}>
                     {reais(s.preco_centavos)} · {s.duracao_minutos} min
                   </Text>
                 </Pressable>
@@ -215,51 +192,31 @@ export default function Agendar() {
           )}
         </Secao>
 
-        {/* Seus dados ----------------------------------------------------- */}
-        <Secao titulo="Seus dados">
-          {editandoDados ? (
-            <View style={estilos.cartao}>
-              <Campo
-                rotulo="Nome"
-                placeholder="Como podemos te chamar?"
-                autoComplete="name"
-                value={dados.nome}
-                onChangeText={(nome) => setDados({ ...dados, nome })}
-                erro={erros.nome}
-              />
-              <Campo
-                rotulo="Telefone / WhatsApp"
-                placeholder="(11) 98765-4321"
-                keyboardType="phone-pad"
-                autoComplete="tel"
-                value={dados.telefone}
-                onChangeText={(t) => setDados({ ...dados, telefone: mascaraTelefone(t) })}
-                erro={erros.telefone}
-              />
-              <Campo
-                rotulo="Placa do carro"
-                placeholder="ABC1D23"
-                autoCapitalize="characters"
-                autoCorrect={false}
-                value={dados.placa}
-                onChangeText={(p) => setDados({ ...dados, placa: limparPlaca(p) })}
-                erro={erros.placa}
-              />
-              <Text style={estilos.suave}>Guardamos esses dados no seu celular para os próximos agendamentos.</Text>
+        {/* Para quem ------------------------------------------------------ */}
+        <Secao titulo="Para quem">
+          <View style={[estilos.cartao, estilos.dadosResumo]}>
+            <Ionicons name="person-circle" size={36} color={cores.ciano} />
+            <View style={{ flex: 1 }}>
+              <Text style={estilos.dadosNome}>{cliente?.nome}</Text>
+              <Text style={estilos.suave}>Placa {placa || '—'}</Text>
             </View>
-          ) : (
-            <View style={[estilos.cartao, estilos.dadosResumo]}>
-              <Ionicons name="person-circle" size={36} color={cores.petroleo} />
-              <View style={{ flex: 1 }}>
-                <Text style={estilos.dadosNome}>{dados.nome}</Text>
-                <Text style={estilos.suave}>
-                  {dados.telefone} · {dados.placa}
-                </Text>
-              </View>
-              <Pressable onPress={() => setEditandoDados(true)} hitSlop={10}>
-                <Text style={estilos.link}>Alterar</Text>
+            {!trocandoPlaca && (
+              <Pressable onPress={() => setTrocandoPlaca(true)} hitSlop={10}>
+                <Text style={estilos.link}>Outro carro?</Text>
               </Pressable>
-            </View>
+            )}
+          </View>
+          {trocandoPlaca && (
+            <Campo
+              rotulo="Placa só para este agendamento"
+              icone="car-outline"
+              placeholder="ABC1D23"
+              autoCapitalize="characters"
+              autoCorrect={false}
+              value={placa}
+              onChangeText={(p) => setPlaca(limparPlaca(p))}
+              erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+            />
           )}
         </Secao>
       </ScrollView>
@@ -280,7 +237,7 @@ export default function Agendar() {
           icone="checkmark-circle-outline"
           onPress={confirmar}
           carregando={enviando}
-          desativado={!horario}
+          desativado={!horario || !placaValida(placa)}
         />
       </View>
     </KeyboardAvoidingView>
@@ -293,28 +250,29 @@ export default function Agendar() {
 function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
     <View style={{ gap: 10 }}>
-      <Text style={estilos.secao}>{titulo}</Text>
+      <TituloSecao>{titulo}</TituloSecao>
       {children}
     </View>
   )
 }
 
 function BotaoDia({ item, ativo, onPress }: { item: DiaDisponivel; ativo: boolean; onPress: () => void }) {
-  const fechado = paraData(item.dia).getDay() === 0 // domingo
   const semVaga = item.livres === 0
   const hoje = item.dia === isoDoDia(new Date())
+  const corTexto = ativo ? cores.preto : cores.texto
+  const corSuave = ativo ? cores.preto : cores.textoSuave
   return (
     <Pressable
       onPress={onPress}
       disabled={semVaga}
-      style={[estilos.dia, ativo && estilos.diaAtivo, semVaga && { opacity: 0.4 }]}
+      style={[estilos.dia, ativo && estilos.diaAtivo, semVaga && { opacity: 0.35 }]}
       accessibilityState={{ selected: ativo, disabled: semVaga }}
     >
-      <Text style={[estilos.diaSemana, ativo && { color: cores.marinho }]}>{hoje ? 'Hoje' : diaDaSemanaCurto(item.dia)}</Text>
-      <Text style={[estilos.diaNumero, ativo && { color: cores.marinho }]}>{paraData(item.dia).getDate()}</Text>
-      <Text style={[estilos.diaMes, ativo && { color: cores.marinho }]}>{mesCurto(item.dia)}</Text>
-      <Text style={[estilos.diaVagas, ativo && { color: cores.marinho }]}>
-        {fechado ? 'fechado' : semVaga ? 'lotado' : `${item.livres} vagas`}
+      <Text style={[estilos.diaSemana, { color: corSuave }]}>{hoje ? 'Hoje' : diaDaSemanaCurto(item.dia)}</Text>
+      <Text style={[estilos.diaNumero, { color: corTexto }]}>{paraData(item.dia).getDate()}</Text>
+      <Text style={[estilos.diaMes, { color: corSuave }]}>{mesCurto(item.dia)}</Text>
+      <Text style={[estilos.diaVagas, ativo && { color: cores.preto }]}>
+        {item.fechado ? 'fechado' : semVaga ? 'lotado' : `${item.livres} vagas`}
       </Text>
     </Pressable>
   )
@@ -365,7 +323,7 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
   return (
     <ScrollView contentContainerStyle={[estilos.conteudo, { alignItems: 'stretch' }]}>
       <View style={estilos.check}>
-        <Ionicons name="checkmark" size={44} color={cores.marinho} />
+        <Ionicons name="checkmark" size={44} color={cores.preto} />
       </View>
       <Text style={estilos.confirmadoTitulo}>Agendamento confirmado!</Text>
       <Text style={[estilos.suave, { textAlign: 'center' }]}>
@@ -379,30 +337,29 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
           </View>
         ))}
       </View>
-      {/* dismissTo fecha esta tela e volta para as abas já abertas, trocando para "Meus horários".
+      {/* dismissTo fecha esta tela e volta para as abas já abertas, trocando de aba.
           (router.push/replace aqui empilharia uma segunda cópia das abas.) */}
       <Botao texto="Ver meus horários" icone="calendar-outline" onPress={() => router.dismissTo('/agendamentos')} />
-      <Botao texto="Voltar ao início" variante="contorno" onPress={() => router.dismissTo('/')} />
+      <Botao texto="Voltar ao início" variante="contorno" onPress={() => router.dismissTo('/inicio')} />
     </ScrollView>
   )
 }
 
 const estilos = StyleSheet.create({
   conteudo: { padding: espaco, gap: 24, paddingBottom: 40 },
-  secao: { fontSize: 13, fontWeight: '800', color: cores.azul, textTransform: 'uppercase', letterSpacing: 1 },
   suave: { color: cores.textoSuave, fontSize: 14 },
-  link: { color: cores.petroleo, fontWeight: '700' },
+  link: { color: cores.ciano, fontWeight: '700' },
   fita: { gap: 10, paddingRight: espaco },
   servico: {
     width: 150,
     padding: 14,
     gap: 6,
     borderRadius: raio.medio,
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     borderWidth: 1.5,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
   },
-  servicoAtivo: { backgroundColor: cores.azul, borderColor: cores.azul },
+  servicoAtivo: { backgroundColor: cores.superficieAlta, borderColor: cores.ciano },
   servicoNome: { fontWeight: '700', color: cores.texto, fontSize: 15 },
   servicoInfo: { color: cores.textoSuave, fontSize: 12 },
   dia: {
@@ -411,15 +368,15 @@ const estilos = StyleSheet.create({
     alignItems: 'center',
     gap: 2,
     borderRadius: raio.medio,
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     borderWidth: 1.5,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
   },
-  diaAtivo: { backgroundColor: cores.dourado, borderColor: cores.dourado },
-  diaSemana: { fontSize: 12, fontWeight: '600', color: cores.textoSuave },
-  diaNumero: { fontSize: 22, fontWeight: '800', color: cores.texto },
-  diaMes: { fontSize: 12, color: cores.textoSuave },
-  diaVagas: { fontSize: 10, color: cores.petroleo, marginTop: 4, fontWeight: '600' },
+  diaAtivo: { backgroundColor: cores.ciano, borderColor: cores.ciano },
+  diaSemana: { fontSize: 12, fontWeight: '600' },
+  diaNumero: { fontSize: 22, fontWeight: '800' },
+  diaMes: { fontSize: 12 },
+  diaVagas: { fontSize: 10, color: cores.gelo, marginTop: 4, fontWeight: '700' },
   horarios: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   horario: {
     width: '23%', // 4 por linha
@@ -427,45 +384,49 @@ const estilos = StyleSheet.create({
     paddingVertical: 12,
     alignItems: 'center',
     borderRadius: raio.pequeno,
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     borderWidth: 1.5,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
   },
-  horarioAtivo: { backgroundColor: cores.petroleo, borderColor: cores.petroleo },
-  horarioTexto: { fontWeight: '700', fontSize: 15, color: cores.azul },
+  horarioAtivo: { backgroundColor: cores.botao, borderColor: cores.ciano },
+  horarioTexto: { fontWeight: '700', fontSize: 15, color: cores.prata },
   cartao: {
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     borderRadius: raio.medio,
     padding: 16,
     gap: 14,
     borderWidth: 1,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
   },
   dadosResumo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   dadosNome: { fontWeight: '700', fontSize: 16, color: cores.texto },
   barra: {
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     paddingHorizontal: espaco,
     paddingTop: 12,
     gap: 10,
     borderTopWidth: 1,
-    borderTopColor: cores.cremeEscuro,
+    borderTopColor: cores.borda,
   },
   barraResumo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   barraServico: { fontWeight: '700', color: cores.texto },
   barraQuando: { color: cores.textoSuave, fontSize: 13 },
-  barraPreco: { fontWeight: '800', fontSize: 18, color: cores.azul },
+  barraPreco: { fontWeight: '800', fontSize: 18, color: cores.ciano },
   check: {
     alignSelf: 'center',
     width: 84,
     height: 84,
     borderRadius: 42,
-    backgroundColor: cores.dourado,
+    backgroundColor: cores.ciano,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 12,
+    shadowColor: cores.ciano,
+    shadowOpacity: 0.8,
+    shadowRadius: 20,
+    shadowOffset: { width: 0, height: 0 },
   },
-  confirmadoTitulo: { fontSize: 24, fontWeight: '800', color: cores.marinho, textAlign: 'center' },
+  confirmadoTitulo: { fontSize: 24, fontWeight: '800', color: cores.texto, textAlign: 'center' },
   linhaResumo: { flexDirection: 'row', justifyContent: 'space-between', gap: 12 },
   valorResumo: { fontWeight: '700', color: cores.texto, flexShrink: 1, textAlign: 'right' },
 })

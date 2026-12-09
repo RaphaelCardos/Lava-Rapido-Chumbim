@@ -1,0 +1,29 @@
+# Configuração do Render ("Blueprint"). Cria a API e o banco PostgreSQL de uma vez.
+# No painel do Render: New > Blueprint > escolha este repositório.
+# Documentação: https://render.com/docs/blueprint-spec
+
+services:
+  - type: web
+    name: lava-jato-chumbinho-api # vira https://lava-jato-chumbinho-api.onrender.com (se o nome estiver livre)
+    runtime: python
+    plan: free
+    region: oregon # tem que ser a mesma região do banco
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/loja # o Render chama essa rota para saber se a API subiu
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.10 # mesma versão usada no desenvolvimento
+      - key: DATABASE_URL
+        fromDatabase: # o Render coloca aqui o endereço do banco abaixo, sozinho
+          name: lava-jato-chumbinho-db
+          property: connectionString
+
+databases:
+  - name: lava-jato-chumbinho-db
+    databaseName: lavajato
+    user: lavajato
+    plan: free
+    region: oregon
+    postgresMajorVersion: "16" # mesma versão do docker-compose.yml

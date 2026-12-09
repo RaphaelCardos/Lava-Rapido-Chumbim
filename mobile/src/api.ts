@@ -21,25 +21,41 @@ function descobrirEnderecoDaApi() {
 
 export const API_URL = descobrirEnderecoDaApi()
 
-// "Tipos" descrevem o formato dos dados que a API devolve.
+// ---------------------------------------------------------------------------
+// Tipos: o formato dos dados que a API devolve
+// ---------------------------------------------------------------------------
+export interface Loja {
+  nome: string
+  slogan: string
+  funcionamento: string // ex.: "Segunda a sábado, das 8h às 18h"
+  pagamento: string
+}
+
 export interface Servico {
   id: number
   nome: string
   preco_centavos: number
   duracao_minutos: number
+  descricao: string
+  icone: string // nome de um ícone do Ionicons
 }
 
 export interface DiaDisponivel {
   dia: string // "AAAA-MM-DD"
   livres: number
+  fechado: boolean
 }
 
-export interface NovoAgendamento {
-  servico_id: number
-  inicio: string // ex.: "2027-01-04T09:00:00"
-  cliente_nome: string
-  cliente_telefone: string
+export interface Cliente {
+  id: number
+  nome: string
+  telefone: string // só números
   placa: string
+}
+
+export interface Sessao {
+  token: string
+  cliente: Cliente
 }
 
 export interface Agendamento {
@@ -51,41 +67,79 @@ export interface Agendamento {
   fim: string
 }
 
-// Função genérica: faz a requisição e transforma erros da API em mensagens legíveis.
+// ---------------------------------------------------------------------------
+// Requisições
+// ---------------------------------------------------------------------------
+
+/** Erro da API com o código HTTP (ex.: 401 = precisa entrar de novo). */
+export class ErroDaApi extends Error {
+  constructor(mensagem: string, public status: number) {
+    super(mensagem)
+  }
+}
+
+// O token de login fica aqui; o arquivo sessao.tsx define ele ao entrar e apaga ao sair.
+let token: string | null = null
+let aoExpirar: (() => void) | null = null
+export const definirToken = (novo: string | null) => (token = novo)
+/** Avisa quando a API disser que o login expirou (a sessão volta para a tela de entrar). */
+export const quandoExpirar = (funcao: () => void) => (aoExpirar = funcao)
+
+/** Transforma o erro do FastAPI em uma mensagem legível. */
+function mensagemDeErro(corpo: unknown): string {
+  const detalhe = (corpo as { detail?: unknown })?.detail
+  if (typeof detalhe === 'string') return detalhe
+  // Erro de validação (422): lista de problemas. Mostra o primeiro, sem o "Value error, ".
+  if (Array.isArray(detalhe) && typeof detalhe[0]?.msg === 'string') {
+    return detalhe[0].msg.replace(/^Value error, /, '')
+  }
+  return 'Confira os dados e tente de novo.'
+}
+
 async function chamar<T>(caminho: string, opcoes?: RequestInit): Promise<T> {
   let resposta: Response
   try {
     resposta = await fetch(`${API_URL}${caminho}`, {
       ...opcoes,
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
     })
   } catch {
-    throw new Error(`Não consegui falar com o servidor (${API_URL}). Ele está ligado?`)
+    throw new ErroDaApi(`Não consegui falar com o servidor (${API_URL}). Ele está ligado?`, 0)
   }
   if (!resposta.ok) {
-    const corpo = await resposta.json().catch(() => ({}))
-    const erro = typeof corpo.detail === 'string' ? corpo.detail : 'Confira os dados e tente de novo.'
-    throw new Error(erro)
+    const erro = new ErroDaApi(mensagemDeErro(await resposta.json().catch(() => ({}))), resposta.status)
+    if (resposta.status === 401 && token) aoExpirar?.()
+    throw erro
   }
   if (resposta.status === 204) return undefined as T // "deu certo, sem conteúdo"
   return resposta.json()
 }
 
-const tel = (telefone: string) => encodeURIComponent(telefone)
+const json = (metodo: string, corpo: unknown): RequestInit => ({ method: metodo, body: JSON.stringify(corpo) })
 
+// Loja e serviços (públicos)
+export const buscarLoja = () => chamar<Loja>('/api/loja')
 export const listarServicos = () => chamar<Servico[]>('/api/servicos')
-
 export const listarDisponibilidade = (servicoId: number, inicio: string, dias = 21) =>
   chamar<DiaDisponivel[]>(`/api/disponibilidade?servico_id=${servicoId}&inicio=${inicio}&dias=${dias}`)
-
 export const listarHorarios = (servicoId: number, dia: string) =>
   chamar<string[]>(`/api/horarios?servico_id=${servicoId}&dia=${dia}`)
 
-export const agendar = (dados: NovoAgendamento) =>
-  chamar<Agendamento>('/api/agendamentos', { method: 'POST', body: JSON.stringify(dados) })
+// Conta
+export const cadastrar = (dados: { nome: string; telefone: string; placa: string; senha: string }) =>
+  chamar<Sessao>('/api/auth/cadastro', json('POST', dados))
+export const entrar = (telefone: string, senha: string) =>
+  chamar<Sessao>('/api/auth/login', json('POST', { telefone, senha }))
+export const sair = () => chamar<void>('/api/auth/sair', { method: 'POST' })
+export const meusDados = () => chamar<Cliente>('/api/me')
+export const atualizarMeusDados = (dados: { nome: string; placa: string }) =>
+  chamar<Cliente>('/api/me', json('PUT', dados))
 
-export const meusAgendamentos = (telefone: string) =>
-  chamar<Agendamento[]>(`/api/agendamentos?telefone=${tel(telefone)}`)
-
-export const cancelarAgendamento = (id: number, telefone: string) =>
-  chamar<void>(`/api/agendamentos/${id}?telefone=${tel(telefone)}`, { method: 'DELETE' })
+// Agendamentos (precisam de login)
+export const agendar = (dados: { servico_id: number; inicio: string; placa?: string }) =>
+  chamar<Agendamento>('/api/agendamentos', json('POST', dados))
+export const meusAgendamentos = () => chamar<Agendamento[]>('/api/me/agendamentos')
+export const cancelarAgendamento = (id: number) => chamar<void>(`/api/me/agendamentos/${id}`, { method: 'DELETE' })

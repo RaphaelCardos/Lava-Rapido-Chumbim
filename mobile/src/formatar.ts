@@ -56,6 +56,7 @@ export const limparPlaca = (valor: string) => valor.toUpperCase().replace(/[^A-Z
 export const placaValida = (placa: string) => /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/.test(placa)
 export const telefoneValido = (tel: string) => /^\(\d{2}\) \d{4,5}-\d{4}$/.test(tel)
 export const nomeValido = (nome: string) => nome.trim().length >= 2
+export const senhaValida = (senha: string) => senha.length >= 6
 
 /** "Bom dia", "Boa tarde" ou "Boa noite", conforme a hora do celular. */
 export function saudacao() {

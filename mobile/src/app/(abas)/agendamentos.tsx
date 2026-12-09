@@ -1,5 +1,4 @@
-// "Meus horários": os próximos agendamentos do cliente, com opção de cancelar.
-// A busca é pelo telefone salvo no perfil.
+// "Meus horários": os próximos agendamentos da conta logada, com opção de cancelar.
 import Ionicons from '@expo/vector-icons/Ionicons'
 import { router, useFocusEffect } from 'expo-router'
 import { useCallback, useState } from 'react'
@@ -7,27 +6,23 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native'
 
 import { cancelarAgendamento, meusAgendamentos, type Agendamento } from '@/api'
 import { Botao, CartaoAgendamento, Carregando, MensagemErro, avisar, confirmar } from '@/componentes'
-import { dataCurta, hora, telefoneValido } from '@/formatar'
-import { usePerfil } from '@/perfil'
+import { dataCurta, hora } from '@/formatar'
 import { cores, espaco } from '@/tema'
 
 export default function MeusHorarios() {
-  const { perfil } = usePerfil()
   const [lista, setLista] = useState<Agendamento[] | null>(null)
   const [erro, setErro] = useState('')
   const [atualizando, setAtualizando] = useState(false)
   const [cancelando, setCancelando] = useState<number | null>(null)
-  const temTelefone = telefoneValido(perfil.telefone)
 
   const carregar = useCallback(async () => {
-    if (!temTelefone) return
     setErro('')
     try {
-      setLista(await meusAgendamentos(perfil.telefone))
+      setLista(await meusAgendamentos())
     } catch (e) {
       setErro((e as Error).message)
     }
-  }, [perfil.telefone, temTelefone])
+  }, [])
 
   useFocusEffect(
     useCallback(() => {
@@ -41,25 +36,13 @@ export default function MeusHorarios() {
     if (!ok) return
     setCancelando(a.id)
     try {
-      await cancelarAgendamento(a.id, perfil.telefone)
+      await cancelarAgendamento(a.id)
       setLista((atual) => atual?.filter((x) => x.id !== a.id) ?? null)
     } catch (e) {
       avisar('Não deu para cancelar', (e as Error).message)
     } finally {
       setCancelando(null)
     }
-  }
-
-  if (!temTelefone) {
-    return (
-      <Vazio
-        icone="person-add-outline"
-        titulo="Quem é você?"
-        texto="Faça seu primeiro agendamento ou preencha seu perfil para ver seus horários aqui."
-        botao="Preencher perfil"
-        onPress={() => router.navigate('/perfil')}
-      />
-    )
   }
 
   return (
@@ -69,6 +52,7 @@ export default function MeusHorarios() {
       contentContainerStyle={estilos.lista}
       refreshControl={
         <RefreshControl
+          tintColor={cores.ciano}
           refreshing={atualizando}
           onRefresh={async () => {
             setAtualizando(true)
@@ -85,13 +69,14 @@ export default function MeusHorarios() {
       }
       ListEmptyComponent={
         lista !== null ? (
-          <Vazio
-            icone="calendar-clear-outline"
-            titulo="Nenhum horário marcado"
-            texto="Que tal deixar o carro brilhando essa semana?"
-            botao="Agendar agora"
-            onPress={() => router.push('/agendar')}
-          />
+          <View style={estilos.vazio}>
+            <Ionicons name="calendar-clear-outline" size={56} color={cores.ciano} />
+            <Text style={estilos.vazioTitulo}>Nenhum horário marcado</Text>
+            <Text style={estilos.vazioTexto}>Que tal deixar o carro brilhando essa semana?</Text>
+            <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
+              <Botao texto="Agendar agora" onPress={() => router.push('/agendar')} />
+            </View>
+          </View>
         ) : undefined
       }
       renderItem={({ item, index }) => (
@@ -99,7 +84,7 @@ export default function MeusHorarios() {
           <View style={{ marginTop: 10 }}>
             <Botao
               texto="Cancelar"
-              variante={index === 0 ? 'contornoClaro' : 'contorno'}
+              variante="perigo"
               icone="close-circle-outline"
               carregando={cancelando === item.id}
               onPress={() => cancelar(item)}
@@ -111,28 +96,9 @@ export default function MeusHorarios() {
   )
 }
 
-function Vazio(props: {
-  icone: 'person-add-outline' | 'calendar-clear-outline'
-  titulo: string
-  texto: string
-  botao: string
-  onPress: () => void
-}) {
-  return (
-    <View style={estilos.vazio}>
-      <Ionicons name={props.icone} size={56} color={cores.dourado} />
-      <Text style={estilos.vazioTitulo}>{props.titulo}</Text>
-      <Text style={estilos.vazioTexto}>{props.texto}</Text>
-      <View style={{ alignSelf: 'stretch', marginTop: 8 }}>
-        <Botao texto={props.botao} onPress={props.onPress} />
-      </View>
-    </View>
-  )
-}
-
 const estilos = StyleSheet.create({
   lista: { padding: espaco, gap: 12, flexGrow: 1 },
   vazio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
-  vazioTitulo: { fontSize: 20, fontWeight: '800', color: cores.marinho },
+  vazioTitulo: { fontSize: 20, fontWeight: '800', color: cores.texto },
   vazioTexto: { fontSize: 15, color: cores.textoSuave, textAlign: 'center' },
 })

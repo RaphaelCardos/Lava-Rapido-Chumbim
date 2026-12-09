@@ -1,21 +1,29 @@
 // Pedaços de tela reaproveitados em mais de um lugar.
 import Ionicons from '@expo/vector-icons/Ionicons'
-import type { ComponentProps, ReactNode } from 'react'
-import { ActivityIndicator, Alert, Platform, Pressable, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import {
+  ActivityIndicator,
+  Alert,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+  useWindowDimensions,
+  type TextInputProps,
+} from 'react-native'
 
-import type { Agendamento, Servico } from './api'
+import type { Agendamento } from './api'
 import { dataCurta, hora, reais } from './formatar'
 import { cores, raio } from './tema'
 
 export type NomeIcone = ComponentProps<typeof Ionicons>['name']
 
-// Textos e ícones extras de cada serviço (a API só guarda nome, preço e duração).
-const DETALHES: Record<string, { icone: NomeIcone; descricao: string }> = {
-  'Lavagem simples': { icone: 'water-outline', descricao: 'Lavagem externa, rodas e secagem.' },
-  'Lavagem completa': { icone: 'car-sport-outline', descricao: 'Externa + aspiração e limpeza interna.' },
-  'Completa + cera': { icone: 'sparkles-outline', descricao: 'Completa com enceramento e brilho.' },
-}
-export const detalhe = (s: Servico) => DETALHES[s.nome] ?? { icone: 'car-outline' as NomeIcone, descricao: '' }
+/** O ícone de cada serviço vem do banco. Se o nome não existir no Ionicons, usa um carro. */
+export const iconeDoServico = (nome: string): NomeIcone =>
+  nome in Ionicons.glyphMap ? (nome as NomeIcone) : 'car-outline'
 
 /** Pergunta "tem certeza?". Alert com botões não funciona na web, então lá usamos window.confirm. */
 export function confirmar(titulo: string, mensagem: string, textoOk: string): Promise<boolean> {
@@ -39,12 +47,12 @@ export function Botao(props: {
   onPress: () => void
   carregando?: boolean
   desativado?: boolean
-  variante?: 'principal' | 'contorno' | 'contornoClaro' // contornoClaro: para usar sobre fundo escuro
+  variante?: 'principal' | 'contorno' | 'perigo'
   icone?: NomeIcone
 }) {
-  const contorno = props.variante === 'contorno' || props.variante === 'contornoClaro'
+  const variante = props.variante ?? 'principal'
   const bloqueado = props.desativado || props.carregando
-  const corTexto = props.variante === 'contornoClaro' ? cores.dourado : contorno ? cores.petroleo : cores.branco
+  const corTexto = variante === 'principal' ? cores.branco : variante === 'perigo' ? cores.erro : cores.ciano
   return (
     <Pressable
       accessibilityRole="button"
@@ -52,9 +60,9 @@ export function Botao(props: {
       disabled={bloqueado}
       style={({ pressed }) => [
         estilos.botao,
-        contorno && [estilos.botaoContorno, { borderColor: corTexto }],
-        bloqueado && { opacity: 0.5 },
-        pressed && { opacity: 0.8 },
+        variante !== 'principal' && [estilos.botaoContorno, { borderColor: corTexto }],
+        bloqueado && { opacity: 0.45 },
+        pressed && { opacity: 0.8, transform: [{ scale: 0.98 }] },
       ]}
     >
       {props.carregando ? (
@@ -69,15 +77,38 @@ export function Botao(props: {
   )
 }
 
-export function Campo({ rotulo, erro, ...props }: TextInputProps & { rotulo: string; erro?: string }) {
+export function Campo({
+  rotulo,
+  erro,
+  icone,
+  senha,
+  ...props
+}: TextInputProps & { rotulo: string; erro?: string; icone?: NomeIcone; senha?: boolean }) {
+  const [focado, setFocado] = useState(false)
+  const [mostrarSenha, setMostrarSenha] = useState(false)
   return (
     <View style={estilos.campo}>
       <Text style={estilos.campoRotulo}>{rotulo}</Text>
-      <TextInput
-        placeholderTextColor={cores.textoSuave}
-        style={[estilos.campoInput, !!erro && { borderColor: cores.erro }]}
-        {...props}
-      />
+      <View style={[estilos.campoCaixa, focado && { borderColor: cores.ciano }, !!erro && { borderColor: cores.erro }]}>
+        {icone && <Ionicons name={icone} size={18} color={focado ? cores.ciano : cores.textoSuave} />}
+        <TextInput
+          placeholderTextColor={cores.textoSuave}
+          style={estilos.campoInput}
+          secureTextEntry={senha && !mostrarSenha}
+          onFocus={() => setFocado(true)}
+          onBlur={() => setFocado(false)}
+          {...props}
+        />
+        {senha && (
+          <Pressable
+            onPress={() => setMostrarSenha(!mostrarSenha)}
+            hitSlop={10}
+            accessibilityLabel={mostrarSenha ? 'Esconder senha' : 'Mostrar senha'}
+          >
+            <Ionicons name={mostrarSenha ? 'eye-off-outline' : 'eye-outline'} size={20} color={cores.textoSuave} />
+          </Pressable>
+        )}
+      </View>
       {!!erro && <Text style={estilos.campoErro}>{erro}</Text>}
     </View>
   )
@@ -86,26 +117,24 @@ export function Campo({ rotulo, erro, ...props }: TextInputProps & { rotulo: str
 /** Cartão de um agendamento (usado no Início e em Meus horários). */
 export function CartaoAgendamento({ agendamento: a, destaque, children }: {
   agendamento: Agendamento
-  destaque?: boolean // versão escura, para o "próximo agendamento"
+  destaque?: boolean // versão com brilho azul, para o "próximo agendamento"
   children?: ReactNode
 }) {
   const dia = a.inicio.slice(0, 10)
-  const corTexto = destaque ? cores.creme : cores.texto
-  const corSuave = destaque ? cores.dourado : cores.textoSuave
   return (
     <View style={[estilos.cartaoAg, destaque && estilos.cartaoAgDestaque]}>
-      <View style={[estilos.dataBloco, destaque && { backgroundColor: cores.dourado }]}>
-        <Text style={[estilos.dataHora, destaque && { color: cores.marinho }]}>{hora(a.inicio)}</Text>
-        <Text style={[estilos.dataDia, destaque && { color: cores.marinho }]}>{dataCurta(dia)}</Text>
+      <View style={[estilos.dataBloco, destaque && { backgroundColor: cores.ciano }]}>
+        <Text style={[estilos.dataHora, destaque && { color: cores.preto }]}>{hora(a.inicio)}</Text>
+        <Text style={[estilos.dataDia, destaque && { color: cores.preto }]}>{dataCurta(dia)}</Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
-        <Text style={[estilos.cartaoTitulo, { color: corTexto }]}>{a.servico.nome}</Text>
-        <Text style={{ color: corSuave, fontSize: 13 }}>
+        <Text style={estilos.cartaoTitulo}>{a.servico.nome}</Text>
+        <Text style={estilos.cartaoInfo}>
           {hora(a.inicio)} às {hora(a.fim)} · {reais(a.servico.preco_centavos)}
         </Text>
         <View style={estilos.linha}>
-          <Text style={[estilos.placa, destaque && { backgroundColor: cores.creme }]}>{a.placa}</Text>
-          <Text style={{ color: corSuave, fontSize: 12 }}>#{String(a.id).padStart(4, '0')}</Text>
+          <Text style={estilos.placa}>{a.placa}</Text>
+          <Text style={estilos.cartaoInfo}>#{String(a.id).padStart(4, '0')}</Text>
         </View>
         {children}
       </View>
@@ -113,32 +142,78 @@ export function CartaoAgendamento({ agendamento: a, destaque, children }: {
   )
 }
 
+/**
+ * Fica true quando algo demora mais que alguns segundos.
+ * No plano grátis do Render, a API "dorme" depois de 15 min parada e leva ~1 min para acordar;
+ * usamos isso para avisar a pessoa em vez de deixar a tela girando sem explicação.
+ */
+export function useDemorando(ativo: boolean, segundos = 6) {
+  const [demorando, setDemorando] = useState(false)
+  useEffect(() => {
+    if (!ativo) return
+    const timer = setTimeout(() => setDemorando(true), segundos * 1000)
+    return () => {
+      clearTimeout(timer)
+      setDemorando(false)
+    }
+  }, [ativo, segundos])
+  return demorando
+}
+
+export const AVISO_SERVIDOR_ACORDANDO = 'O servidor está acordando. Na primeira vez do dia pode levar até 1 minuto…'
+
 export function Carregando({ texto }: { texto: string }) {
+  const demorando = useDemorando(true)
   return (
     <View style={estilos.carregando}>
-      <ActivityIndicator color={cores.petroleo} />
-      <Text style={{ color: cores.textoSuave }}>{texto}</Text>
+      <ActivityIndicator color={cores.ciano} />
+      <Text style={{ color: cores.textoSuave, flex: 1 }}>{demorando ? AVISO_SERVIDOR_ACORDANDO : texto}</Text>
     </View>
   )
 }
 
 export function MensagemErro({ texto, onTentarDeNovo }: { texto: string; onTentarDeNovo?: () => void }) {
   return (
-    <View style={estilos.erro}>
-      <Ionicons name="cloud-offline-outline" size={20} color={cores.erro} />
+    <View style={estilos.erro} accessibilityRole="alert">
+      <Ionicons name="alert-circle-outline" size={20} color={cores.erro} />
       <Text style={{ color: cores.erro, flex: 1 }}>{texto}</Text>
       {onTentarDeNovo && (
         <Pressable onPress={onTentarDeNovo} hitSlop={8}>
-          <Text style={{ color: cores.petroleo, fontWeight: '700' }}>Tentar de novo</Text>
+          <Text style={{ color: cores.ciano, fontWeight: '700' }}>Tentar de novo</Text>
         </Pressable>
       )}
     </View>
   )
 }
 
+const IMAGEM_DO_LOGO = require('../assets/logo-principal.jpg')
+export const PROPORCAO_DO_LOGO = 1200 / 684 // largura / altura da imagem
+
+/**
+ * O logo da loja. Calculamos largura e altura em números (e não com "100%"), porque
+ * assim o tamanho sai igual no iPhone, no Android e na web.
+ */
+export function Logo({ larguraMaxima = 420, margem = 48 }: { larguraMaxima?: number; margem?: number }) {
+  const { width } = useWindowDimensions()
+  const largura = Math.min(width - margem, larguraMaxima)
+  return (
+    <Image
+      source={IMAGEM_DO_LOGO}
+      style={{ width: largura, height: largura / PROPORCAO_DO_LOGO, alignSelf: 'center' }}
+      resizeMode="contain"
+      accessibilityLabel="Lava Jato do Chumbinho"
+    />
+  )
+}
+
+/** Título pequeno em maiúsculas que separa as partes de uma tela. */
+export function TituloSecao({ children }: { children: ReactNode }) {
+  return <Text style={estilos.secao}>{children}</Text>
+}
+
 const estilos = StyleSheet.create({
   botao: {
-    backgroundColor: cores.petroleo,
+    backgroundColor: cores.botao,
     borderRadius: raio.medio,
     paddingVertical: 15,
     paddingHorizontal: 20,
@@ -148,47 +223,59 @@ const estilos = StyleSheet.create({
     gap: 8,
     minHeight: 52,
   },
-  botaoContorno: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: cores.petroleo },
+  botaoContorno: { backgroundColor: 'transparent', borderWidth: 1.5 },
   botaoTexto: { fontSize: 16, fontWeight: '700' },
   campo: { gap: 6 },
-  campoRotulo: { fontSize: 13, fontWeight: '600', color: cores.azul },
-  campoInput: {
-    backgroundColor: cores.branco,
+  campoRotulo: { fontSize: 13, fontWeight: '600', color: cores.prata },
+  campoCaixa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: cores.superficieAlta,
     borderWidth: 1.5,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
     borderRadius: raio.pequeno,
     paddingHorizontal: 14,
-    paddingVertical: 12,
-    fontSize: 16,
-    color: cores.texto,
   },
+  campoInput: { flex: 1, paddingVertical: 13, fontSize: 16, color: cores.texto },
   campoErro: { color: cores.erro, fontSize: 12 },
   cartaoAg: {
     flexDirection: 'row',
     gap: 14,
-    backgroundColor: cores.branco,
+    backgroundColor: cores.superficie,
     borderRadius: raio.medio,
     padding: 14,
     borderWidth: 1,
-    borderColor: cores.cremeEscuro,
+    borderColor: cores.borda,
   },
-  cartaoAgDestaque: { backgroundColor: cores.azul, borderColor: cores.azul },
+  cartaoAgDestaque: {
+    backgroundColor: cores.superficieAlta,
+    borderColor: cores.azul,
+    shadowColor: cores.azul,
+    shadowOpacity: 0.5,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 8,
+  },
   dataBloco: {
     width: 72,
     borderRadius: raio.pequeno,
-    backgroundColor: cores.creme,
+    backgroundColor: cores.superficieAlta,
+    borderWidth: 1,
+    borderColor: cores.borda,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 10,
   },
-  dataHora: { fontSize: 20, fontWeight: '800', color: cores.azul },
-  dataDia: { fontSize: 11, color: cores.azul, textAlign: 'center' },
-  cartaoTitulo: { fontSize: 16, fontWeight: '700' },
+  dataHora: { fontSize: 20, fontWeight: '800', color: cores.texto },
+  dataDia: { fontSize: 11, color: cores.gelo, textAlign: 'center' },
+  cartaoTitulo: { fontSize: 16, fontWeight: '700', color: cores.texto },
+  cartaoInfo: { color: cores.textoSuave, fontSize: 13 },
   linha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
   placa: {
-    backgroundColor: cores.creme,
-    color: cores.marinho,
-    fontWeight: '700',
+    backgroundColor: cores.prata,
+    color: cores.preto,
+    fontWeight: '800',
     letterSpacing: 1,
     fontSize: 12,
     paddingHorizontal: 8,
@@ -201,8 +288,9 @@ const estilos = StyleSheet.create({
     flexDirection: 'row',
     gap: 10,
     alignItems: 'center',
-    backgroundColor: '#f6e3dc',
+    backgroundColor: '#2a1210',
     borderRadius: raio.pequeno,
     padding: 12,
   },
+  secao: { fontSize: 13, fontWeight: '800', color: cores.gelo, textTransform: 'uppercase', letterSpacing: 1.5 },
 })

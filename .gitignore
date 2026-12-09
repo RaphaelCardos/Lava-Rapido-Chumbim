@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# Segredos e configurações locais (nunca vão para o GitHub)
+.env
+.env.*
+!.env.example
+
+# Editor / extensões
+.lh/
+.vscode/
+.claude/settings.local.json

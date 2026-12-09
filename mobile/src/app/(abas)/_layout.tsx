@@ -16,17 +16,17 @@ export default function LayoutAbas() {
   return (
     <Tabs
       screenOptions={{
-        headerStyle: { backgroundColor: cores.marinho },
-        headerTintColor: cores.creme,
+        headerStyle: { backgroundColor: cores.fundo },
+        headerTintColor: cores.texto,
         headerTitleStyle: { fontWeight: '700' },
         headerShadowVisible: false,
-        tabBarStyle: { backgroundColor: cores.marinho, borderTopColor: cores.azul },
-        tabBarActiveTintColor: cores.dourado,
-        tabBarInactiveTintColor: '#8d98a6',
-        sceneStyle: { backgroundColor: cores.creme },
+        tabBarStyle: { backgroundColor: cores.fundo, borderTopColor: cores.borda },
+        tabBarActiveTintColor: cores.ciano,
+        tabBarInactiveTintColor: cores.textoSuave,
+        sceneStyle: { backgroundColor: cores.fundo },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'Início', headerShown: false, tabBarIcon: icone('home') }} />
+      <Tabs.Screen name="inicio" options={{ title: 'Início', headerShown: false, tabBarIcon: icone('home') }} />
       <Tabs.Screen name="agendamentos" options={{ title: 'Meus horários', tabBarIcon: icone('calendar') }} />
       <Tabs.Screen name="perfil" options={{ title: 'Perfil', tabBarIcon: icone('person-circle') }} />
     </Tabs>

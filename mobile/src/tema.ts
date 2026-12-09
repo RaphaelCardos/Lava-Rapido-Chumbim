@@ -1,19 +1,25 @@
-// Cores do app (a paleta escolhida) e medidas repetidas.
+// Cores do app, tiradas do logo "Lava Jato do Chumbinho".
 // Mude aqui e o app inteiro acompanha.
 
 export const cores = {
-  creme: '#e8ddcb', // fundo das telas
-  dourado: '#cdb380', // destaques: dia escolhido, preço, selos
-  petroleo: '#036564', // botões e itens selecionados
-  azul: '#033649', // cartões escuros e textos fortes
-  marinho: '#031634', // topo das telas e barra de abas
+  // Do logo
+  preto: '#000000', // fundo do logo
+  azul: '#0c84e4', // faixas e contornos azuis
+  ciano: '#18c3fa', // brilho da água: destaques, item escolhido, links
+  gelo: '#99d1e6', // respingos de água: textos de apoio sobre fundo escuro
+  azulProfundo: '#055482', // sombra azul: bordas de destaque
+  prata: '#c5cdd3', // letreiro "CHUMBINHO"
+  branco: '#f7fbfc',
 
-  // Variações derivadas da paleta
-  branco: '#fffaf2', // cartões claros (creme quase branco)
-  cremeEscuro: '#d9ccb4', // bordas sobre o creme
-  texto: '#031634',
-  textoSuave: '#5b6470',
-  erro: '#a63d2f',
+  // Derivadas (para o app ficar legível)
+  fundo: '#000000',
+  superficie: '#0c1013', // cartões (o "quase preto" do logo)
+  superficieAlta: '#141b22', // cartões em destaque / campos
+  borda: '#1f2a35',
+  botao: '#0b74c8', // o azul do logo um pouco mais escuro: texto branco fica legível (contraste 4,8)
+  texto: '#f7fbfc',
+  textoSuave: '#8b9bab',
+  erro: '#ff6b5e',
 } as const
 
 export const raio = { pequeno: 10, medio: 16, grande: 24 }

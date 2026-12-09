@@ -1,21 +1,19 @@
 {
   "expo": {
-    "name": "Lava Jato",
+    "name": "Lava Jato do Chumbinho",
     "slug": "lava-jato",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "dark",
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.lavajato.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#031634",
-        "foregroundImage": "./assets/android-icon-foreground.png",
-        "backgroundImage": "./assets/android-icon-background.png",
-        "monochromeImage": "./assets/android-icon-monochrome.png"
+        "backgroundColor": "#000000",
+        "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.lavajato.app"
@@ -31,11 +29,13 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "imageWidth": 200,
-          "backgroundColor": "#031634"
+          "imageWidth": 1,
+          "backgroundColor": "#000000"
         }
-      ]
+      ],
+      "expo-secure-store"
     ],
-    "scheme": "lavajato"
+    "scheme": "lavajato",
+    "backgroundColor": "#000000"
   }
 }

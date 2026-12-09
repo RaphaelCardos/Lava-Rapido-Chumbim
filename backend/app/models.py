@@ -2,7 +2,7 @@
 
 from datetime import datetime
 
-from sqlalchemy import DateTime, ForeignKey, String
+from sqlalchemy import DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -15,6 +15,32 @@ class Servico(Base):
     nome: Mapped[str] = mapped_column(String(100))
     preco_centavos: Mapped[int]          # guardamos dinheiro em centavos para evitar erro de arredondamento
     duracao_minutos: Mapped[int]
+    descricao: Mapped[str] = mapped_column(String(200), default="")
+    icone: Mapped[str] = mapped_column(String(40), default="car-outline")  # nome do ícone no app
+    ativo: Mapped[bool] = mapped_column(default=True)  # False = some do app sem apagar o histórico
+
+
+class Cliente(Base):
+    __tablename__ = "clientes"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    nome: Mapped[str] = mapped_column(String(100))
+    telefone: Mapped[str] = mapped_column(String(11), unique=True)  # só números: 11987654321
+    placa: Mapped[str] = mapped_column(String(7))
+    senha_hash: Mapped[str] = mapped_column(String(200))  # NUNCA guardamos a senha em si
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Sessao(Base):
+    """Cada login gera um "token" (uma senha temporária aleatória) que o app manda nas requisições."""
+
+    __tablename__ = "sessoes"
+
+    token: Mapped[str] = mapped_column(String(64), primary_key=True)
+    cliente_id: Mapped[int] = mapped_column(ForeignKey("clientes.id", ondelete="CASCADE"), index=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+    cliente: Mapped[Cliente] = relationship()
 
 
 class Agendamento(Base):
@@ -22,6 +48,9 @@ class Agendamento(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     servico_id: Mapped[int] = mapped_column(ForeignKey("servicos.id"))
+    # Quem agendou pelo app fica ligado à conta. Pelo site (sem login) fica vazio.
+    cliente_id: Mapped[int | None] = mapped_column(ForeignKey("clientes.id"), index=True)
+    # Nome, telefone e placa são copiados no momento do agendamento (histórico não muda se o perfil mudar).
     cliente_nome: Mapped[str] = mapped_column(String(100))
     cliente_telefone: Mapped[str] = mapped_column(String(20))
     placa: Mapped[str] = mapped_column(String(10))

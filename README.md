@@ -1,4 +1,4 @@
-# Lava Jato: app de agendamento (projeto para aprender)
+# Lava Jato do Chumbinho: app de agendamento (projeto para aprender)
 
 Um exemplo pequeno e completo de ponta a ponta:
 
@@ -7,21 +7,25 @@ Um exemplo pequeno e completo de ponta a ponta:
 - **App de celular (iOS e Android):** TypeScript + React Native (Expo + Expo Router)
 - **Site:** TypeScript + React (Vite)
 
-O cliente escolhe um serviço, vê os horários livres do dia e agenda informando nome, telefone e placa.
-
 ## O app de celular (`mobile/`)
 
-Agendamento rápido, no estilo dos apps de barbearia:
+- **Abertura animada** (estilo Netflix): tela preta, o logo surge, um brilho passa por cima e o logo
+  "voa" para a câmera. Tocar na tela pula. Depois vai para o login, ou direto para o Início se já estiver logado.
+- **Entrar / Criar conta:** telefone + senha. O login fica guardado no cofre do celular (SecureStore).
+- **Início:** logo, saudação, o seu próximo horário e os serviços. Tocar num serviço já abre o agendamento.
+- **Agendar (uma tela só):** serviço → fita de dias (vagas por dia; lotado e fechado ficam apagados)
+  → horários de manhã e de tarde → botão fixo "Confirmar às 10:00". Nome e placa vêm da conta.
+- **Meus horários:** próximos agendamentos da conta, com botão de cancelar.
+- **Perfil:** muda nome e placa (salvos no servidor) e sai da conta.
 
-- **Início:** saudação, o seu próximo horário e os serviços. Tocar num serviço já abre o agendamento.
-- **Agendar (uma tela só):** serviço → fita de dias (mostra quantas vagas cada dia tem; dias lotados
-  e domingo ficam apagados) → horários de manhã e de tarde → botão fixo "Confirmar às 10:00".
-- **Seus dados ficam salvos no celular:** do segundo agendamento em diante não precisa digitar nada.
-- **Meus horários:** lista os próximos agendamentos (buscados pelo telefone) e permite cancelar.
-- **Perfil:** nome, telefone e placa.
+**Tudo é dinâmico:** o app não tem nenhuma informação da loja escrita nele. Nome, slogan, horário de
+funcionamento, formas de pagamento, serviços, preços, descrições e ícones vêm da API.
+Para mudar: dados da loja em `backend/app/config.py`; serviços direto na tabela `servicos` do banco
+(coluna `ativo = false` esconde um serviço sem apagar o histórico).
 
-Cores: `#e8ddcb` (fundo), `#cdb380` (destaques), `#036564` (botões), `#033649` e `#031634` (topo e textos).
-Ficam todas em `mobile/src/tema.ts`.
+**Cores** (tiradas do logo, em `mobile/src/tema.ts`): preto `#000000` (fundo), azul `#0c84e4`
+(faixas do logo; nos botões `#0b74c8` para o texto branco ficar legível), ciano `#18c3fa` (brilho da água:
+item escolhido e links), azul-gelo `#99d1e6`, azul profundo `#055482` e prata `#c5cdd3` (letreiro).
 
 ## Estrutura
 
@@ -30,22 +34,28 @@ lava-jato/
 ├── docker-compose.yml      # sobe o PostgreSQL
 ├── backend/
 │   ├── app/
-│   │   ├── config.py       # endereço do banco + regras (horário, capacidade, intervalo)
+│   │   ├── config.py       # dados da loja + regras (horário, capacidade) + serviços iniciais
 │   │   ├── db.py           # conexão com o PostgreSQL
-│   │   ├── models.py       # tabelas: servicos e agendamentos
-│   │   ├── schemas.py      # o que a API recebe e devolve (validação)
+│   │   ├── models.py       # tabelas: servicos, clientes, sessoes, agendamentos
+│   │   ├── schemas.py      # o que a API recebe e devolve (validação de telefone e placa)
+│   │   ├── auth.py         # senha com hash (scrypt) e token de login
+│   │   ├── preparar_banco.py # cria tabelas/colunas novas sem perder dados
 │   │   ├── horarios.py     # A REGRA PRINCIPAL: quais horários estão livres
-│   │   └── main.py         # as 3 rotas da API
+│   │   └── main.py         # as rotas da API
 │   └── tests/test_api.py   # testes automáticos
 ├── mobile/                 # app React Native (Expo)
 │   └── src/
 │       ├── app/            # cada arquivo é uma tela (Expo Router)
-│       │   ├── _layout.tsx         # pilha de telas + perfil compartilhado
+│       │   ├── _layout.tsx         # pilha de telas + quem pode ver o quê (Stack.Protected)
+│       │   ├── index.tsx           # abertura animada com o logo
+│       │   ├── entrar.tsx          # login
+│       │   ├── cadastro.tsx        # criar conta
 │       │   ├── agendar.tsx         # A TELA PRINCIPAL: serviço, dia, horário e confirmação
-│       │   └── (abas)/             # abas de baixo: index (Início), agendamentos, perfil
-│       ├── api.ts          # funções que chamam a API (e descobre o IP do computador)
-│       ├── perfil.tsx      # dados do cliente salvos no celular (AsyncStorage)
-│       ├── componentes.tsx # botão, campo, cartão de agendamento…
+│       │   └── (abas)/             # abas de baixo: inicio, agendamentos, perfil
+│       ├── api.ts          # funções que chamam a API (manda o token; descobre o IP do computador)
+│       ├── sessao.tsx      # login: entrar, cadastrar, sair (token no SecureStore)
+│       ├── loja.ts         # nome, slogan e horário da loja vindos da API
+│       ├── componentes.tsx # logo, botão, campo, cartão de agendamento…
 │       ├── formatar.ts     # datas, dinheiro, máscara de telefone, validação de placa
 │       └── tema.ts         # cores
 └── frontend/               # versão site (Vite)
@@ -65,14 +75,20 @@ lava-jato/
 
 | Método | Rota | O que faz |
 |---|---|---|
-| GET | `/api/servicos` | lista serviços e preços |
+| GET | `/api/loja` | nome, slogan, horário de funcionamento, pagamento |
+| GET | `/api/servicos` | serviços, preços, descrição e ícone |
 | GET | `/api/horarios?servico_id=1&dia=2027-01-04` | horários livres no dia |
-| GET | `/api/disponibilidade?servico_id=1&inicio=2027-01-04&dias=14` | quantos horários livres cada dia tem |
-| POST | `/api/agendamentos` | cria um agendamento (devolve 409 se o horário lotou) |
-| GET | `/api/agendamentos?telefone=11987654321` | próximos agendamentos do cliente |
-| DELETE | `/api/agendamentos/{id}?telefone=11987654321` | cancela (só com o telefone usado no agendamento) |
+| GET | `/api/disponibilidade?servico_id=1&inicio=2027-01-04&dias=14` | vagas por dia (e se a loja abre) |
+| POST | `/api/agendamentos` | agenda. Logado: só serviço e horário. Sem login (site): também nome, telefone e placa |
+| POST | `/api/auth/cadastro` | cria a conta e já entra (devolve um token) |
+| POST | `/api/auth/login` | entra com telefone e senha |
+| POST | `/api/auth/sair` | sai (apaga o token) |
+| GET / PUT | `/api/me` | dados da conta / muda nome e placa |
+| GET | `/api/me/agendamentos` | próximos agendamentos da conta |
+| DELETE | `/api/me/agendamentos/{id}` | cancela (só o dono) |
 
-O telefone é salvo só com números, então `(11) 98765-4321` e `11987654321` são o mesmo cliente.
+As rotas `/api/me` precisam do cabeçalho `Authorization: Bearer <token>`.
+A senha nunca é guardada: só um hash (scrypt com sal). Telefone é salvo só com números.
 
 Com a API rodando, abra **http://localhost:8000/docs** para testar as rotas pelo navegador.
 
@@ -153,11 +169,44 @@ Abra **http://localhost:5173**.
 Crie também um banco `lavajato_test` (dono `lavajato`) e rode `pytest` dentro de `backend/`.
 Para usar outro banco nos testes: `TEST_DATABASE_URL=postgresql+psycopg://... pytest`.
 
+## Publicar: API no Render + app instalado no celular
+
+**1. API e banco no Render** (o arquivo `render.yaml` já descreve tudo)
+
+1. Envie o código para o GitHub (`git push`).
+2. Em https://dashboard.render.com: **New > Blueprint**, escolha o repositório e confirme.
+   O Render cria o banco `lava-jato-chumbinho-db` e a API `lava-jato-chumbinho-api`.
+3. Quando terminar, abra `https://lava-jato-chumbinho-api.onrender.com/api/loja`: tem que aparecer o nome da loja.
+   (Se o nome já estava em uso, o Render dá outro endereço; troque-o em `mobile/eas.json`.)
+
+As tabelas e os serviços iniciais são criados sozinhos quando a API sobe.
+
+Limites do plano grátis:
+- A API "dorme" depois de 15 minutos sem uso e leva ~1 minuto para acordar. O app avisa
+  ("O servidor está acordando…") e já acorda a API durante a abertura.
+- **O banco grátis expira em 30 dias** (e é apagado 14 dias depois). Para uso real, mude o banco para
+  um plano pago antes disso, no painel do Render.
+
+**2. App instalado (Android)**
+
+```bash
+cd mobile
+npx eas-cli@latest login                                 # conta grátis em expo.dev
+npx eas-cli@latest build -p android --profile preview    # gera um .apk na nuvem (~15 min)
+```
+
+No fim aparece um link/QR code: abra no celular, baixe e instale o `.apk`.
+O endereço da API vai dentro do app (está em `mobile/eas.json`, perfil `preview`).
+Para a Play Store, use `--profile production` (gera `.aab`) e `npx eas-cli@latest submit -p android`.
+
+**iPhone:** precisa de uma conta de desenvolvedor Apple (paga). Com ela:
+`npx eas-cli@latest build -p ios --profile preview` (ou `production` + `submit` para TestFlight/App Store).
+
 ## Ideias para praticar depois
 
-1. Mudar o horário de funcionamento ou a capacidade em `config.py` e ver a tela mudar.
-2. Criar uma área do dono com a agenda do dia (`GET /api/agenda?dia=...`, protegida por senha).
-3. Validar a placa também no backend (hoje só o app valida o formato ABC1234 / ABC1D23).
-4. Login do cliente por código SMS/WhatsApp, em vez de confiar só no telefone digitado.
+1. Mudar o horário de funcionamento em `config.py` e ver o app mudar sozinho.
+2. Área do dono: ver a agenda do dia e cadastrar serviços pelo app (conta com papel "admin").
+3. "Esqueci minha senha" com código por SMS/WhatsApp.
+4. Expirar sessões antigas (hoje o token vale até a pessoa sair).
 5. Notificação de lembrete 1 hora antes (`expo-notifications`).
 6. Trocar o `create_all` por migrações com Alembic.
