@@ -7,9 +7,11 @@ import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native'
 import { cancelarAgendamento, meusAgendamentos, type Agendamento } from '@/api'
 import { Botao, CartaoAgendamento, Carregando, MensagemErro, avisar, confirmar } from '@/componentes'
 import { dataCurta, hora } from '@/formatar'
-import { cores, espaco } from '@/tema'
+import { type Cores, espaco, useCores, useEstilos } from '@/tema'
 
 export default function MeusHorarios() {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const [lista, setLista] = useState<Agendamento[] | null>(null)
   const [erro, setErro] = useState('')
   const [atualizando, setAtualizando] = useState(false)
@@ -96,9 +98,10 @@ export default function MeusHorarios() {
   )
 }
 
-const estilos = StyleSheet.create({
-  lista: { padding: espaco, gap: 12, flexGrow: 1 },
-  vazio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
-  vazioTitulo: { fontSize: 20, fontWeight: '800', color: cores.texto },
-  vazioTexto: { fontSize: 15, color: cores.textoSuave, textAlign: 'center' },
-})
+const criarEstilos = (cores: Cores) =>
+  StyleSheet.create({
+    lista: { padding: espaco, gap: 12, flexGrow: 1 },
+    vazio: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 8 },
+    vazioTitulo: { fontSize: 20, fontWeight: '800', color: cores.texto },
+    vazioTexto: { fontSize: 15, color: cores.textoSuave, textAlign: 'center' },
+  })

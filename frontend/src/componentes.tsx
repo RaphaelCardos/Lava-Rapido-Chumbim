@@ -5,6 +5,7 @@ import type { Agendamento } from './api'
 import { AVISO_SERVIDOR_ACORDANDO, useDemorando } from './demora'
 import { dataCurta, hora, reais } from './formatar'
 import { Icone } from './icones'
+import { escolherTema, useTema, type PreferenciaTema } from './tema'
 
 export function Logo({ largura = 420 }: { largura?: number }) {
   return (
@@ -126,6 +127,50 @@ export function MensagemErro({ texto, onTentarDeNovo }: { texto: string; onTenta
         </button>
       )}
     </p>
+  )
+}
+
+const OPCOES_DE_TEMA: { valor: PreferenciaTema; texto: string; icone: string }[] = [
+  { valor: 'escuro', texto: 'Escuro', icone: 'moon-outline' },
+  { valor: 'claro', texto: 'Claro', icone: 'sunny-outline' },
+  { valor: 'sistema', texto: 'Automático', icone: 'phone-portrait-outline' },
+]
+
+/** As três opções de tema lado a lado (usado no Perfil). */
+export function SeletorDeTema() {
+  const { preferencia } = useTema()
+  return (
+    <div className="seletor-tema" role="radiogroup" aria-label="Tema">
+      {OPCOES_DE_TEMA.map((opcao) => (
+        <button
+          key={opcao.valor}
+          type="button"
+          role="radio"
+          aria-checked={preferencia === opcao.valor}
+          onClick={() => escolherTema(opcao.valor)}
+        >
+          <Icone nome={opcao.icone} tamanho={18} />
+          {opcao.texto}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Botão do topo: alterna direto entre claro e escuro. */
+export function BotaoTema() {
+  const { tema } = useTema()
+  const proximo = tema === 'escuro' ? 'claro' : 'escuro'
+  return (
+    <button
+      type="button"
+      className="botao-tema"
+      onClick={() => escolherTema(proximo)}
+      aria-label={`Mudar para o tema ${proximo}`}
+      title={`Tema ${proximo}`}
+    >
+      <Icone nome={tema === 'escuro' ? 'sunny-outline' : 'moon-outline'} tamanho={20} />
+    </button>
   )
 }
 

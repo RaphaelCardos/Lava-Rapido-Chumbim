@@ -85,18 +85,14 @@ def _hora(t) -> str:
 
 
 def texto_funcionamento() -> str:
-    """Monta 'Segunda a sábado, das 8h às 18h' a partir das regras em config.py."""
-    abertos = [i for i in range(7) if i not in config.DIAS_FECHADOS]
-    if not abertos:
+    """Monta 'Sexta, 18h30 às 22h · Sábado, 7h às 16h · ...' a partir de HORARIO_POR_DIA (config.py)."""
+    if not config.HORARIO_POR_DIA:
         return "Fechado"
-    seguidos = abertos == list(range(abertos[0], abertos[-1] + 1))
-    if len(abertos) == 7:
-        dias = "Todos os dias"
-    elif seguidos and len(abertos) > 2:
-        dias = f"{DIAS[abertos[0]]} a {DIAS[abertos[-1]]}"
-    else:
-        dias = ", ".join(DIAS[i] for i in abertos)
-    return f"{dias.capitalize()}, das {_hora(config.ABERTURA)} às {_hora(config.FECHAMENTO)}"
+    partes = [
+        f"{DIAS[dia].capitalize()}, {_hora(abre)} às {_hora(fecha)}"
+        for dia, (abre, fecha) in sorted(config.HORARIO_POR_DIA.items())
+    ]
+    return " · ".join(partes)
 
 
 @app.get("/api/loja", response_model=LojaOut)
@@ -142,7 +138,7 @@ def listar_disponibilidade(
         resultado.append(DiaDisponivel(
             dia=dia,
             livres=len(horarios_livres(db, dia, servico)),
-            fechado=dia.weekday() in config.DIAS_FECHADOS,
+            fechado=dia.weekday() not in config.HORARIO_POR_DIA,
         ))
     return resultado
 

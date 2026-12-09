@@ -1,7 +1,7 @@
 // Perfil: nome e placa ficam salvos na conta. O telefone é o login, então não muda aqui.
 import { useState, type FormEvent } from 'react'
 
-import { Botao, Campo, MensagemErro } from '../componentes'
+import { Botao, Campo, MensagemErro, SeletorDeTema } from '../componentes'
 import { limparPlaca, mascaraTelefone, nomeValido, placaValida } from '../formatar'
 import { Icone } from '../icones'
 import { navegar } from '../rotas'
@@ -74,6 +74,12 @@ export function Perfil() {
         </div>
         <Botao tipo="submit" texto={salvo ? 'Salvo!' : 'Salvar'} icone={salvo ? 'checkmark' : 'save-outline'} carregando={salvando} />
       </form>
+      <section className="pilha">
+        <h2 className="titulo-secao">Aparência</h2>
+        <SeletorDeTema />
+        <p className="suave pequeno">"Automático" segue o tema claro/escuro do seu celular ou computador.</p>
+      </section>
+
       <Botao texto="Sair da conta" variante="perigo" icone="log-out-outline" onClick={sairDaConta} />
     </main>
   )

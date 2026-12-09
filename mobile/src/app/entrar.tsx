@@ -9,9 +9,11 @@ import { AVISO_SERVIDOR_ACORDANDO, Botao, Campo, Logo, MensagemErro, useDemorand
 import { mascaraTelefone, senhaValida, telefoneValido } from '@/formatar'
 import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
-import { cores, espaco } from '@/tema'
+import { type Cores, espaco, useCores, useEstilos } from '@/tema'
 
 export default function Entrar() {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const { entrar } = useSessao()
   const loja = useLoja()
   const insets = useSafeAreaInsets()
@@ -90,12 +92,13 @@ export default function Entrar() {
   )
 }
 
-const estilos = StyleSheet.create({
-  conteudo: { flexGrow: 1, justifyContent: 'center', padding: espaco + 8, gap: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  slogan: { color: cores.gelo, textAlign: 'center', marginTop: -12, fontSize: 13 },
-  titulo: { fontSize: 28, fontWeight: '800', color: cores.texto },
-  subtitulo: { fontSize: 15, color: cores.textoSuave },
-  aviso: { color: cores.gelo, textAlign: 'center', fontSize: 13, marginTop: -8 },
-  link: { alignItems: 'center', paddingVertical: 8 },
-  linkTexto: { color: cores.textoSuave, fontSize: 15 },
-})
+const criarEstilos = (cores: Cores) =>
+  StyleSheet.create({
+    conteudo: { flexGrow: 1, justifyContent: 'center', padding: espaco + 8, gap: 24, maxWidth: 520, width: '100%', alignSelf: 'center' },
+    slogan: { color: cores.gelo, textAlign: 'center', marginTop: -12, fontSize: 13 },
+    titulo: { fontSize: 28, fontWeight: '800', color: cores.texto },
+    subtitulo: { fontSize: 15, color: cores.textoSuave },
+    aviso: { color: cores.gelo, textAlign: 'center', fontSize: 13, marginTop: -8 },
+    link: { alignItems: 'center', paddingVertical: 8 },
+    linkTexto: { color: cores.textoSuave, fontSize: 15 },
+  })

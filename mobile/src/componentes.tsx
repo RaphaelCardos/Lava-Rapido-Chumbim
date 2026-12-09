@@ -17,7 +17,7 @@ import {
 
 import type { Agendamento } from './api'
 import { dataCurta, hora, reais } from './formatar'
-import { cores, raio } from './tema'
+import { type Cores, type PreferenciaTema, raio, useCores, useEstilos, useTema } from './tema'
 
 export type NomeIcone = ComponentProps<typeof Ionicons>['name']
 
@@ -50,6 +50,8 @@ export function Botao(props: {
   variante?: 'principal' | 'contorno' | 'perigo'
   icone?: NomeIcone
 }) {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const variante = props.variante ?? 'principal'
   const bloqueado = props.desativado || props.carregando
   const corTexto = variante === 'principal' ? cores.branco : variante === 'perigo' ? cores.erro : cores.ciano
@@ -84,6 +86,8 @@ export function Campo({
   senha,
   ...props
 }: TextInputProps & { rotulo: string; erro?: string; icone?: NomeIcone; senha?: boolean }) {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const [focado, setFocado] = useState(false)
   const [mostrarSenha, setMostrarSenha] = useState(false)
   return (
@@ -120,12 +124,14 @@ export function CartaoAgendamento({ agendamento: a, destaque, children }: {
   destaque?: boolean // versão com brilho azul, para o "próximo agendamento"
   children?: ReactNode
 }) {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const dia = a.inicio.slice(0, 10)
   return (
     <View style={[estilos.cartaoAg, destaque && estilos.cartaoAgDestaque]}>
       <View style={[estilos.dataBloco, destaque && { backgroundColor: cores.ciano }]}>
-        <Text style={[estilos.dataHora, destaque && { color: cores.preto }]}>{hora(a.inicio)}</Text>
-        <Text style={[estilos.dataDia, destaque && { color: cores.preto }]}>{dataCurta(dia)}</Text>
+        <Text style={[estilos.dataHora, destaque && { color: cores.sobreCiano }]}>{hora(a.inicio)}</Text>
+        <Text style={[estilos.dataDia, destaque && { color: cores.sobreCiano }]}>{dataCurta(dia)}</Text>
       </View>
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={estilos.cartaoTitulo}>{a.servico.nome}</Text>
@@ -163,6 +169,8 @@ export function useDemorando(ativo: boolean, segundos = 6) {
 export const AVISO_SERVIDOR_ACORDANDO = 'O servidor está acordando. Na primeira vez do dia pode levar até 1 minuto…'
 
 export function Carregando({ texto }: { texto: string }) {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const demorando = useDemorando(true)
   return (
     <View style={estilos.carregando}>
@@ -173,6 +181,8 @@ export function Carregando({ texto }: { texto: string }) {
 }
 
 export function MensagemErro({ texto, onTentarDeNovo }: { texto: string; onTentarDeNovo?: () => void }) {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   return (
     <View style={estilos.erro} accessibilityRole="alert">
       <Ionicons name="alert-circle-outline" size={20} color={cores.erro} />
@@ -195,8 +205,9 @@ export const PROPORCAO_DO_LOGO = 1200 / 684 // largura / altura da imagem
  */
 export function Logo({ larguraMaxima = 420, margem = 48 }: { larguraMaxima?: number; margem?: number }) {
   const { width } = useWindowDimensions()
+  const { tema } = useTema()
   const largura = Math.min(width - margem, larguraMaxima)
-  return (
+  const imagem = (
     <Image
       source={IMAGEM_DO_LOGO}
       style={{ width: largura, height: largura / PROPORCAO_DO_LOGO, alignSelf: 'center' }}
@@ -204,93 +215,146 @@ export function Logo({ larguraMaxima = 420, margem = 48 }: { larguraMaxima?: num
       accessibilityLabel="Lava Jato do Chumbinho"
     />
   )
+  // O logo tem fundo preto: no tema claro ele ganha uma "moldura" preta arredondada.
+  if (tema === 'escuro') return imagem
+  return (
+    <View style={{ alignSelf: 'center', backgroundColor: '#000', borderRadius: raio.medio, overflow: 'hidden', padding: 8 }}>
+      {imagem}
+    </View>
+  )
+}
+
+const OPCOES_DE_TEMA: { valor: PreferenciaTema; texto: string; icone: NomeIcone }[] = [
+  { valor: 'escuro', texto: 'Escuro', icone: 'moon-outline' },
+  { valor: 'claro', texto: 'Claro', icone: 'sunny-outline' },
+  { valor: 'sistema', texto: 'Automático', icone: 'phone-portrait-outline' },
+]
+
+/** As três opções de tema lado a lado (usado no Perfil). */
+export function SeletorDeTema() {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
+  const { preferencia, escolherTema } = useTema()
+  return (
+    <View style={estilos.seletorTema} accessibilityRole="radiogroup">
+      {OPCOES_DE_TEMA.map((opcao) => {
+        const ativo = preferencia === opcao.valor
+        return (
+          <Pressable
+            key={opcao.valor}
+            onPress={() => escolherTema(opcao.valor)}
+            style={[estilos.opcaoTema, ativo && estilos.opcaoTemaAtiva]}
+            accessibilityRole="radio"
+            accessibilityState={{ checked: ativo }}
+          >
+            <Ionicons name={opcao.icone} size={20} color={ativo ? cores.ciano : cores.textoSuave} />
+            <Text style={[estilos.opcaoTemaTexto, ativo && { color: cores.ciano }]}>{opcao.texto}</Text>
+          </Pressable>
+        )
+      })}
+    </View>
+  )
 }
 
 /** Título pequeno em maiúsculas que separa as partes de uma tela. */
 export function TituloSecao({ children }: { children: ReactNode }) {
+  const estilos = useEstilos(criarEstilos)
   return <Text style={estilos.secao}>{children}</Text>
 }
 
-const estilos = StyleSheet.create({
-  botao: {
-    backgroundColor: cores.botao,
-    borderRadius: raio.medio,
-    paddingVertical: 15,
-    paddingHorizontal: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 52,
-  },
-  botaoContorno: { backgroundColor: 'transparent', borderWidth: 1.5 },
-  botaoTexto: { fontSize: 16, fontWeight: '700' },
-  campo: { gap: 6 },
-  campoRotulo: { fontSize: 13, fontWeight: '600', color: cores.prata },
-  campoCaixa: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 10,
-    backgroundColor: cores.superficieAlta,
-    borderWidth: 1.5,
-    borderColor: cores.borda,
-    borderRadius: raio.pequeno,
-    paddingHorizontal: 14,
-  },
-  campoInput: { flex: 1, paddingVertical: 13, fontSize: 16, color: cores.texto },
-  campoErro: { color: cores.erro, fontSize: 12 },
-  cartaoAg: {
-    flexDirection: 'row',
-    gap: 14,
-    backgroundColor: cores.superficie,
-    borderRadius: raio.medio,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: cores.borda,
-  },
-  cartaoAgDestaque: {
-    backgroundColor: cores.superficieAlta,
-    borderColor: cores.azul,
-    shadowColor: cores.azul,
-    shadowOpacity: 0.5,
-    shadowRadius: 16,
-    shadowOffset: { width: 0, height: 0 },
-    elevation: 8,
-  },
-  dataBloco: {
-    width: 72,
-    borderRadius: raio.pequeno,
-    backgroundColor: cores.superficieAlta,
-    borderWidth: 1,
-    borderColor: cores.borda,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: 10,
-  },
-  dataHora: { fontSize: 20, fontWeight: '800', color: cores.texto },
-  dataDia: { fontSize: 11, color: cores.gelo, textAlign: 'center' },
-  cartaoTitulo: { fontSize: 16, fontWeight: '700', color: cores.texto },
-  cartaoInfo: { color: cores.textoSuave, fontSize: 13 },
-  linha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
-  placa: {
-    backgroundColor: cores.prata,
-    color: cores.preto,
-    fontWeight: '800',
-    letterSpacing: 1,
-    fontSize: 12,
-    paddingHorizontal: 8,
-    paddingVertical: 2,
-    borderRadius: 4,
-    overflow: 'hidden',
-  },
-  carregando: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 },
-  erro: {
-    flexDirection: 'row',
-    gap: 10,
-    alignItems: 'center',
-    backgroundColor: '#2a1210',
-    borderRadius: raio.pequeno,
-    padding: 12,
-  },
-  secao: { fontSize: 13, fontWeight: '800', color: cores.gelo, textTransform: 'uppercase', letterSpacing: 1.5 },
-})
+const criarEstilos = (cores: Cores) =>
+  StyleSheet.create({
+    botao: {
+      backgroundColor: cores.botao,
+      borderRadius: raio.medio,
+      paddingVertical: 15,
+      paddingHorizontal: 20,
+      flexDirection: 'row',
+      alignItems: 'center',
+      justifyContent: 'center',
+      gap: 8,
+      minHeight: 52,
+    },
+    botaoContorno: { backgroundColor: 'transparent', borderWidth: 1.5 },
+    botaoTexto: { fontSize: 16, fontWeight: '700' },
+    campo: { gap: 6 },
+    campoRotulo: { fontSize: 13, fontWeight: '600', color: cores.rotulo },
+    campoCaixa: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+      backgroundColor: cores.superficieAlta,
+      borderWidth: 1.5,
+      borderColor: cores.borda,
+      borderRadius: raio.pequeno,
+      paddingHorizontal: 14,
+    },
+    campoInput: { flex: 1, paddingVertical: 13, fontSize: 16, color: cores.texto },
+    campoErro: { color: cores.erro, fontSize: 12 },
+    cartaoAg: {
+      flexDirection: 'row',
+      gap: 14,
+      backgroundColor: cores.superficie,
+      borderRadius: raio.medio,
+      padding: 14,
+      borderWidth: 1,
+      borderColor: cores.borda,
+    },
+    cartaoAgDestaque: {
+      backgroundColor: cores.superficieAlta,
+      borderColor: cores.azul,
+      shadowColor: cores.azul,
+      shadowOpacity: 0.5,
+      shadowRadius: 16,
+      shadowOffset: { width: 0, height: 0 },
+      elevation: 8,
+    },
+    dataBloco: {
+      width: 72,
+      borderRadius: raio.pequeno,
+      backgroundColor: cores.superficieAlta,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      alignItems: 'center',
+      justifyContent: 'center',
+      paddingVertical: 10,
+    },
+    dataHora: { fontSize: 20, fontWeight: '800', color: cores.texto },
+    dataDia: { fontSize: 11, color: cores.gelo, textAlign: 'center' },
+    cartaoTitulo: { fontSize: 16, fontWeight: '700', color: cores.texto },
+    cartaoInfo: { color: cores.textoSuave, fontSize: 13 },
+    linha: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 },
+    placa: {
+      backgroundColor: cores.placaFundo,
+      color: cores.placaTexto,
+      fontWeight: '800',
+      letterSpacing: 1,
+      fontSize: 12,
+      paddingHorizontal: 8,
+      paddingVertical: 2,
+      borderRadius: 4,
+      overflow: 'hidden',
+    },
+    carregando: { flexDirection: 'row', gap: 10, alignItems: 'center', padding: 12 },
+    erro: {
+      flexDirection: 'row',
+      gap: 10,
+      alignItems: 'center',
+      backgroundColor: cores.erroFundo,
+      borderRadius: raio.pequeno,
+      padding: 12,
+    },
+    seletorTema: {
+      flexDirection: 'row',
+      gap: 4,
+      padding: 4,
+      backgroundColor: cores.superficie,
+      borderWidth: 1,
+      borderColor: cores.borda,
+      borderRadius: raio.medio,
+    },
+    opcaoTema: { flex: 1, alignItems: 'center', gap: 4, paddingVertical: 10, borderRadius: raio.pequeno },
+    opcaoTemaAtiva: { backgroundColor: cores.superficieAlta, borderWidth: 1.5, borderColor: cores.ciano },
+    opcaoTemaTexto: { fontSize: 13, fontWeight: '600', color: cores.textoSuave },
+    secao: { fontSize: 13, fontWeight: '800', color: cores.gelo, textTransform: 'uppercase', letterSpacing: 1.5 },
+  })

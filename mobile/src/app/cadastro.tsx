@@ -7,9 +7,11 @@ import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text
 import { AVISO_SERVIDOR_ACORDANDO, Botao, Campo, MensagemErro, useDemorando } from '@/componentes'
 import { limparPlaca, mascaraTelefone, nomeValido, placaValida, senhaValida, telefoneValido } from '@/formatar'
 import { useSessao } from '@/sessao'
-import { cores, espaco } from '@/tema'
+import { type Cores, espaco, useCores, useEstilos } from '@/tema'
 
 export default function Cadastro() {
+  const cores = useCores()
+  const estilos = useEstilos(criarEstilos)
   const { cadastrar } = useSessao()
   const [dados, setDados] = useState({ nome: '', telefone: '', placa: '', senha: '' })
   const [tentou, setTentou] = useState(false)
@@ -106,10 +108,11 @@ export default function Cadastro() {
   )
 }
 
-const estilos = StyleSheet.create({
-  conteudo: { padding: espaco + 8, gap: 22, paddingBottom: 48, maxWidth: 520, width: '100%', alignSelf: 'center' },
-  subtitulo: { fontSize: 15, color: cores.textoSuave },
-  aviso: { color: cores.gelo, textAlign: 'center', fontSize: 13, marginTop: -8 },
-  link: { alignItems: 'center', paddingVertical: 8 },
-  linkTexto: { color: cores.textoSuave, fontSize: 15 },
-})
+const criarEstilos = (cores: Cores) =>
+  StyleSheet.create({
+    conteudo: { padding: espaco + 8, gap: 22, paddingBottom: 48, maxWidth: 520, width: '100%', alignSelf: 'center' },
+    subtitulo: { fontSize: 15, color: cores.textoSuave },
+    aviso: { color: cores.gelo, textAlign: 'center', fontSize: 13, marginTop: -8 },
+    link: { alignItems: 'center', paddingVertical: 8 },
+    linkTexto: { color: cores.textoSuave, fontSize: 15 },
+  })

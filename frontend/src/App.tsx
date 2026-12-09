@@ -2,6 +2,7 @@
 // meus horários e perfil. É o mesmo fluxo do app de celular (pasta mobile/).
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
+import { BotaoTema } from './componentes'
 import { Icone } from './icones'
 import { navegar, useRota } from './rotas'
 import { useSessao } from './sessao'
@@ -74,6 +75,7 @@ export default function App() {
               Agendar
             </a>
           </nav>
+          <BotaoTema />
         </div>
       </header>
 

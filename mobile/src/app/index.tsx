@@ -8,7 +8,7 @@ import { Animated, Easing, Image, Platform, Pressable, StyleSheet, useWindowDime
 
 import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
-import { cores } from '@/tema'
+import { escuro as cores } from '@/tema' // a abertura é sempre preta, nos dois temas
 
 const LOGO = require('../../assets/logo-principal.jpg')
 const PROPORCAO_DO_LOGO = 1200 / 684 // largura / altura da imagem

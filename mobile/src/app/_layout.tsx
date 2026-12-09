@@ -10,24 +10,30 @@ import { StatusBar } from 'expo-status-bar'
 import { View } from 'react-native'
 
 import { SessaoProvider, useSessao } from '@/sessao'
-import { cores } from '@/tema'
+import { TemaProvider, useCores, useTema } from '@/tema'
 
 export default function LayoutRaiz() {
   return (
-    <SessaoProvider>
-      <StatusBar style="light" />
-      <Navegacao />
-    </SessaoProvider>
+    <TemaProvider>
+      <SessaoProvider>
+        <Navegacao />
+      </SessaoProvider>
+    </TemaProvider>
   )
 }
 
 function Navegacao() {
+  const cores = useCores()
+  const { tema } = useTema()
   const { carregado, cliente } = useSessao()
 
   // Enquanto lê o login guardado (milissegundos), mostra só o fundo preto, igual à abertura.
-  if (!carregado) return <View style={{ flex: 1, backgroundColor: cores.fundo }} />
+  if (!carregado) return <View style={{ flex: 1, backgroundColor: cores.preto }} />
 
   return (
+    <>
+    {/* Ícones da barra de status (hora, bateria): claros no tema escuro e escuros no claro */}
+    <StatusBar style={tema === 'claro' ? 'dark' : 'light'} />
     <Stack
       screenOptions={{
         headerStyle: { backgroundColor: cores.fundo },
@@ -50,5 +56,6 @@ function Navegacao() {
         <Stack.Screen name="agendar" options={{ title: 'Agendar', headerBackTitle: 'Voltar' }} />
       </Stack.Protected>
     </Stack>
+    </>
   )
 }

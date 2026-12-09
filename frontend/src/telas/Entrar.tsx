@@ -1,7 +1,7 @@
 // Login (telefone + senha) e Criar conta, numa tela só com duas "abas".
 import { useState, type FormEvent } from 'react'
 
-import { Botao, Campo, Logo, MensagemErro } from '../componentes'
+import { Botao, BotaoTema, Campo, Logo, MensagemErro } from '../componentes'
 import { AVISO_SERVIDOR_ACORDANDO, useDemorando } from '../demora'
 import {
   limparPlaca,
@@ -57,6 +57,9 @@ export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
 
   return (
     <main className="tela-entrar">
+      <div className="entrar-tema">
+        <BotaoTema />
+      </div>
       <div className="entrar-caixa">
         <Logo largura={440} />
         {loja && <p className="entrar-funcionamento">{loja.funcionamento}</p>}

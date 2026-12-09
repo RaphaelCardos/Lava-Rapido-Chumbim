@@ -10,7 +10,7 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .config import ABERTURA, CAPACIDADE, DIAS_FECHADOS, FECHAMENTO, INTERVALO_MINUTOS
+from .config import CAPACIDADE, HORARIO_POR_DIA, INTERVALO_MINUTOS
 from .models import Agendamento, Servico
 
 
@@ -30,11 +30,12 @@ def carros_ao_mesmo_tempo(agendamentos: list[Agendamento], inicio: datetime, fim
 
 
 def horarios_livres(db: Session, dia: date, servico: Servico) -> list[datetime]:
-    if dia.weekday() in DIAS_FECHADOS:
+    horario = HORARIO_POR_DIA.get(dia.weekday())
+    if horario is None:  # dia fechado
         return []
 
-    abre = datetime.combine(dia, ABERTURA)
-    fecha = datetime.combine(dia, FECHAMENTO)
+    abre = datetime.combine(dia, horario[0])
+    fecha = datetime.combine(dia, horario[1])
     duracao = timedelta(minutes=servico.duracao_minutos)
 
     # Busca no banco só os agendamentos daquele dia.

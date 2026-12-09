@@ -9,6 +9,14 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" as="image" href="/logo-principal.jpg" />
     <title>Lava Jato do Chumbinho</title>
+    <script>
+      // Aplica o tema escolhido antes da página aparecer (evita "piscar" do escuro para o claro).
+      try {
+        var p = localStorage.getItem('lavajato.tema')
+        var claro = p === 'claro' || (p === 'sistema' && matchMedia('(prefers-color-scheme: light)').matches)
+        document.documentElement.dataset.tema = claro ? 'claro' : 'escuro'
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

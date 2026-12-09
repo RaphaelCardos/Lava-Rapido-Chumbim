@@ -33,6 +33,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const [servicos, setServicos] = useState<Servico[]>([])
   const [servico, setServico] = useState<Servico | null>(null)
   const [dias, setDias] = useState<DiaDisponivel[] | null>(null)
+  const [hoje, setHoje] = useState('') // "AAAA-MM-DD" de hoje, para escrever "Hoje" no botão do dia
   const [dia, setDia] = useState<string | null>(null)
   const [horarios, setHorarios] = useState<string[] | null>(null)
   const [horario, setHorario] = useState<string | null>(null)
@@ -77,9 +78,13 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   useEffect(() => {
     if (!servico) return
     let ativo = true // ignora respostas antigas se a pessoa trocar de serviço rápido
-    listarDisponibilidade(servico.id, isoDoDia(new Date()))
-      .then((lista) => {
+    const inicio = isoDoDia(new Date())
+    listarDisponibilidade(servico.id, inicio, 31)
+      .then((todos) => {
         if (!ativo) return
+        // Só mostra os dias em que a loja abre (sexta, sábado e domingo, conforme a API).
+        const lista = todos.filter((d) => !d.fechado)
+        setHoje(inicio)
         setDias(lista)
         setDia((atual) => {
           const atualTemVaga = lista.some((d) => d.dia === atual && d.livres > 0)
@@ -122,7 +127,8 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   if (confirmado) return <Confirmacao agendamento={confirmado} />
 
   const manha = horarios?.filter((h) => hora(h) < '12:00') ?? []
-  const tarde = horarios?.filter((h) => hora(h) >= '12:00') ?? []
+  const tarde = horarios?.filter((h) => hora(h) >= '12:00' && hora(h) < '18:00') ?? []
+  const noite = horarios?.filter((h) => hora(h) >= '18:00') ?? []
   const podeConfirmar = !!horario && placaValida(placa)
   const textoBotao = horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'
 
@@ -171,7 +177,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
                   key={d.dia}
                   item={d}
                   ativo={d.dia === dia}
-                  hoje={d.dia === dias[0]?.dia} // a lista sempre começa no dia de hoje
+                  hoje={d.dia === hoje}
                   onClick={() => d.dia !== dia && escolherDia(d.dia)}
                 />
               ))}
@@ -190,6 +196,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
             <div className="pilha">
               <GrupoHorarios titulo="Manhã" icone="sunny-outline" lista={manha} escolhido={horario} onEscolher={setHorario} />
               <GrupoHorarios titulo="Tarde" icone="partly-sunny-outline" lista={tarde} escolhido={horario} onEscolher={setHorario} />
+              <GrupoHorarios titulo="Noite" icone="moon-outline" lista={noite} escolhido={horario} onEscolher={setHorario} />
             </div>
           )}
         </Secao>

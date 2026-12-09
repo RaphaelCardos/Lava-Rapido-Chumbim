@@ -94,10 +94,12 @@ Com a API rodando, abra **http://localhost:8000/docs** para testar as rotas pelo
 
 ### Como o horário livre é calculado (`horarios.py`)
 
-O dia é dividido de 30 em 30 minutos, das 8h às 18h. Para cada horário, o código conta quantos
-carros já estariam sendo lavados durante o serviço escolhido. Se for menos que `CAPACIDADE` (2),
-o horário aparece. Um serviço de 60 min às 10:00 também "ocupa" 10:30, então não aparece se
-10:30 já estiver lotado. Domingo é fechado.
+O dia é dividido de 30 em 30 minutos, dentro do horário daquele dia (`HORARIO_POR_DIA` em `config.py`):
+sexta das 18h30 às 22h, sábado das 7h às 16h e domingo das 10h às 15h. Os outros dias são fechados.
+Para cada horário, o código conta quantos carros já estariam sendo lavados durante o serviço escolhido.
+Se for menos que `CAPACIDADE` (2), o horário aparece. Um serviço de 60 min às 10:00 também "ocupa"
+10:30, então não aparece se 10:30 já estiver lotado. Mudou o horário no `config.py`? O app e o site
+mudam sozinhos (a agenda e o texto de funcionamento vêm da API).
 
 ## Como rodar
 

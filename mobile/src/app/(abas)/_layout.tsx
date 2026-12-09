@@ -5,7 +5,7 @@ import { Tabs } from 'expo-router'
 import type { ColorValue } from 'react-native'
 
 import type { NomeIcone } from '@/componentes'
-import { cores } from '@/tema'
+import { useCores } from '@/tema'
 
 const icone = (nome: NomeIcone) =>
   function Icone({ color, size }: { color: ColorValue; size: number }) {
@@ -13,6 +13,7 @@ const icone = (nome: NomeIcone) =>
   }
 
 export default function LayoutAbas() {
+  const cores = useCores()
   return (
     <Tabs
       screenOptions={{

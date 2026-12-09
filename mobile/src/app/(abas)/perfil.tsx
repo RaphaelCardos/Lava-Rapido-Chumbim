@@ -4,12 +4,13 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native'
 
 import { API_URL } from '@/api'
-import { Botao, Campo, MensagemErro, confirmar } from '@/componentes'
+import { Botao, Campo, MensagemErro, SeletorDeTema, TituloSecao, confirmar } from '@/componentes'
 import { limparPlaca, mascaraTelefone, nomeValido, placaValida } from '@/formatar'
 import { useSessao } from '@/sessao'
-import { cores, espaco, raio } from '@/tema'
+import { type Cores, espaco, raio, useEstilos } from '@/tema'
 
 export default function TelaPerfil() {
+  const estilos = useEstilos(criarEstilos)
   const { cliente, atualizarPerfil, sair } = useSessao()
   const [nome, setNome] = useState(cliente?.nome ?? '')
   const [placa, setPlaca] = useState(cliente?.placa ?? '')
@@ -82,6 +83,12 @@ export default function TelaPerfil() {
           onPress={salvar}
           carregando={salvando}
         />
+        <View style={{ gap: 10, marginTop: 8 }}>
+          <TituloSecao>Aparência</TituloSecao>
+          <SeletorDeTema />
+          <Text style={estilos.dica}>{`"Automático" segue o tema claro/escuro do seu celular.`}</Text>
+        </View>
+
         <Botao texto="Sair da conta" variante="perigo" icone="log-out-outline" onPress={sairDaConta} />
 
         <Text style={estilos.servidor}>Servidor: {API_URL}</Text>
@@ -90,29 +97,31 @@ export default function TelaPerfil() {
   )
 }
 
-const estilos = StyleSheet.create({
-  conteudo: { padding: espaco, gap: 16 },
-  avatar: {
-    alignSelf: 'center',
-    width: 88,
-    height: 88,
-    borderRadius: 44,
-    backgroundColor: cores.superficieAlta,
-    borderWidth: 2,
-    borderColor: cores.ciano,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginTop: 8,
-  },
-  avatarLetra: { color: cores.ciano, fontSize: 36, fontWeight: '800' },
-  telefone: { color: cores.textoSuave, textAlign: 'center', marginBottom: 4 },
-  cartao: {
-    backgroundColor: cores.superficie,
-    borderRadius: raio.medio,
-    padding: 16,
-    gap: 14,
-    borderWidth: 1,
-    borderColor: cores.borda,
-  },
-  servidor: { color: cores.textoSuave, fontSize: 11, textAlign: 'center' },
-})
+const criarEstilos = (cores: Cores) =>
+  StyleSheet.create({
+    conteudo: { padding: espaco, gap: 16 },
+    avatar: {
+      alignSelf: 'center',
+      width: 88,
+      height: 88,
+      borderRadius: 44,
+      backgroundColor: cores.superficieAlta,
+      borderWidth: 2,
+      borderColor: cores.ciano,
+      alignItems: 'center',
+      justifyContent: 'center',
+      marginTop: 8,
+    },
+    avatarLetra: { color: cores.ciano, fontSize: 36, fontWeight: '800' },
+    telefone: { color: cores.textoSuave, textAlign: 'center', marginBottom: 4 },
+    cartao: {
+      backgroundColor: cores.superficie,
+      borderRadius: raio.medio,
+      padding: 16,
+      gap: 14,
+      borderWidth: 1,
+      borderColor: cores.borda,
+    },
+    dica: { color: cores.textoSuave, fontSize: 13 },
+    servidor: { color: cores.textoSuave, fontSize: 11, textAlign: 'center' },
+  })

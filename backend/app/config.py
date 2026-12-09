@@ -35,9 +35,13 @@ SLOGAN = "Seu carro sempre como novo"
 FORMAS_DE_PAGAMENTO = "Dinheiro, Pix ou cartão, no local"
 
 # Regras de agendamento
-ABERTURA = time(8, 0)          # abre às 8h
-FECHAMENTO = time(18, 0)       # fecha às 18h
-DIAS_FECHADOS = {6}            # 0 = segunda ... 6 = domingo
+# Horário de cada dia: dia da semana -> (abre, fecha). Dia que não está aqui = fechado.
+# 0 = segunda, 1 = terça, 2 = quarta, 3 = quinta, 4 = sexta, 5 = sábado, 6 = domingo
+HORARIO_POR_DIA = {
+    4: (time(18, 30), time(22, 0)),  # sexta, das 18h30 às 22h
+    5: (time(7, 0), time(16, 0)),    # sábado, das 7h às 16h
+    6: (time(10, 0), time(15, 0)),   # domingo, das 10h às 15h
+}
 INTERVALO_MINUTOS = 30         # de quanto em quanto tempo começa um horário
 CAPACIDADE = 2                 # quantos carros podem ser lavados ao mesmo tempo
 
