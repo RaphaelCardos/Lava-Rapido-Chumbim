@@ -12,5 +12,6 @@ __pycache__/
 
 # Editor / extensões
 .lh/
-.vscode/
+.vscode/*
+!.vscode/tasks.json
 .claude/settings.local.json

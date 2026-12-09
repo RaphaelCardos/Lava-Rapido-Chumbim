@@ -1,0 +1,61 @@
+{
+  // Atalhos do Render no VS Code: Terminal > Executar Tarefa... (ou Ctrl+Shift+P > "Tasks: Run Task")
+  // Antes, uma vez só, rode no terminal:  render login
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Render: logs da API (ao vivo)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh logs api",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
+      "label": "Render: só erros da API (ao vivo)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh erros api",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
+      "label": "Render: logs do site (ao vivo)",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh logs site",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true }
+    },
+    {
+      "label": "Render: últimos deploys da API",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh deploys api",
+      "problemMatcher": []
+    },
+    {
+      "label": "Render: últimos deploys do site",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh deploys site",
+      "problemMatcher": []
+    },
+    {
+      "label": "Render: fazer deploy da API agora",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh deploy api",
+      "problemMatcher": []
+    },
+    {
+      "label": "Render: fazer deploy do site agora",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh deploy site",
+      "problemMatcher": []
+    },
+    {
+      "label": "Render: testar se está no ar",
+      "type": "shell",
+      "command": "${workspaceFolder}/scripts/render.sh testar",
+      "problemMatcher": []
+    }
+  ]
+}
