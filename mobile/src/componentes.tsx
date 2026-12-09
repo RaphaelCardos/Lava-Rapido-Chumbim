@@ -5,6 +5,7 @@ import {
   ActivityIndicator,
   Alert,
   Image,
+  Linking,
   Platform,
   Pressable,
   StyleSheet,
@@ -17,6 +18,7 @@ import {
 
 import type { Agendamento } from './api'
 import { dataCurta, hora, reais } from './formatar'
+import { useLoja } from './loja'
 import { type Cores, type PreferenciaTema, raio, useCores, useEstilos, useTema } from './tema'
 
 export type NomeIcone = ComponentProps<typeof Ionicons>['name']
@@ -33,6 +35,48 @@ export function confirmar(titulo: string, mensagem: string, textoOk: string): Pr
       { text: 'Voltar', style: 'cancel', onPress: () => resolver(false) },
       { text: textoOk, style: 'destructive', onPress: () => resolver(true) },
     ]),
+  )
+}
+
+// ---------------------------------------------------------------------------
+// WhatsApp
+// ---------------------------------------------------------------------------
+const VERDE_WHATSAPP = '#25D366'
+
+/** Link que abre a conversa com a loja no WhatsApp, já com a mensagem escrita. */
+export const linkWhatsApp = (numero: string, mensagem: string) =>
+  `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
+
+/**
+ * Botão "Falar no WhatsApp". O número vem da API (WHATSAPP em backend/app/config.py).
+ * Se a loja não tiver número, o botão não aparece.
+ * discreto = só um link pequeno (para telas onde o botão grande chamaria atenção demais).
+ */
+export function BotaoWhatsApp(props: { mensagem: string; texto?: string; discreto?: boolean }) {
+  const estilos = useEstilos(criarEstilos)
+  const loja = useLoja()
+  if (!loja?.whatsapp) return null
+  const texto = props.texto ?? 'Falar no WhatsApp'
+  const abrir = () =>
+    Linking.openURL(linkWhatsApp(loja.whatsapp, props.mensagem)).catch(() =>
+      avisar('Não consegui abrir o WhatsApp', 'Confira se o WhatsApp está instalado no seu celular.'),
+    )
+  if (props.discreto)
+    return (
+      <Pressable accessibilityRole="link" onPress={abrir} style={estilos.whatsDiscreto} hitSlop={8}>
+        <Ionicons name="logo-whatsapp" size={18} color={VERDE_WHATSAPP} />
+        <Text style={estilos.whatsDiscretoTexto}>{texto}</Text>
+      </Pressable>
+    )
+  return (
+    <Pressable
+      accessibilityRole="link"
+      onPress={abrir}
+      style={({ pressed }) => [estilos.botao, estilos.whats, pressed && { opacity: 0.85, transform: [{ scale: 0.98 }] }]}
+    >
+      <Ionicons name="logo-whatsapp" size={20} color="#FFFFFF" />
+      <Text style={[estilos.botaoTexto, { color: '#FFFFFF' }]}>{texto}</Text>
+    </Pressable>
   )
 }
 
@@ -276,6 +320,10 @@ const criarEstilos = (cores: Cores) =>
       minHeight: 52,
     },
     botaoContorno: { backgroundColor: 'transparent', borderWidth: 1.5 },
+    // Verde escuro do WhatsApp no fundo: o branco fica legível (o verde claro #25D366 fica no ícone discreto).
+    whats: { backgroundColor: '#128C4A' },
+    whatsDiscreto: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: 6 },
+    whatsDiscretoTexto: { color: cores.texto, fontSize: 14, fontWeight: '600' },
     botaoTexto: { fontSize: 16, fontWeight: '700' },
     campo: { gap: 6 },
     campoRotulo: { fontSize: 13, fontWeight: '600', color: cores.rotulo },

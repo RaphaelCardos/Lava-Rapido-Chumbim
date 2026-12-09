@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import { listarServicos, meusAgendamentos, type Agendamento, type Servico } from '../api'
-import { CartaoAgendamento, Carregando, MensagemErro, TituloSecao } from '../componentes'
+import { BotaoWhatsApp, CartaoAgendamento, Carregando, MensagemErro, TituloSecao } from '../componentes'
 import { reais, saudacao } from '../formatar'
 import { Icone } from '../icones'
 import { useLoja } from '../loja'
@@ -98,6 +98,14 @@ export function Inicio() {
             <b>{loja.funcionamento}</b>
             <p className="suave">{loja.pagamento}</p>
           </div>
+        </section>
+      )}
+
+      {/* WhatsApp: some sozinho se a loja não tiver número */}
+      {loja?.whatsapp && (
+        <section className="pilha">
+          <TituloSecao>Dúvidas?</TituloSecao>
+          <BotaoWhatsApp mensagem={`Olá! Sou ${cliente?.nome ?? 'cliente'} e tenho uma dúvida.`} />
         </section>
       )}
     </main>

@@ -138,6 +138,13 @@ img { display: block; }
 .botao-contorno { background: transparent; color: var(--ciano); border-color: var(--ciano); }
 .botao-perigo { background: transparent; color: var(--erro); border-color: var(--erro); }
 .botao-contorno:hover, .botao-perigo:hover { background: rgba(255, 255, 255, .04); }
+/* WhatsApp: verde escuro no fundo para o texto branco ficar legível. */
+.botao-whats { background: #128C4A; color: #fff; text-decoration: none; }
+.botao-whats:hover { filter: brightness(1.1); }
+.whats-discreto { display: inline-flex; align-items: center; justify-content: center; gap: 6px; align-self: center;
+  color: var(--texto); font-weight: 600; font-size: .9rem; text-decoration: none; padding: 6px; }
+.whats-discreto .icone { color: #25D366; }
+.whats-discreto:hover { text-decoration: underline; }
 
 .girando {
   width: 20px; height: 20px; flex-shrink: 0;

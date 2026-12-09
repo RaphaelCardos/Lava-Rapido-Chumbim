@@ -11,7 +11,7 @@ import {
   type DiaDisponivel,
   type Servico,
 } from '../api'
-import { Botao, Campo, Carregando, MensagemErro, TituloSecao } from '../componentes'
+import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao } from '../componentes'
 import {
   dataCurta,
   dataPorExtenso,
@@ -307,6 +307,15 @@ function GrupoHorarios(props: {
   )
 }
 
+/** Texto que vai pronto para o WhatsApp da loja depois de agendar. */
+const mensagemDoAgendamento = (a: Agendamento) =>
+  `Olá! Acabei de agendar pelo site:\n` +
+  `• ${a.servico.nome}\n` +
+  `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
+  `• Placa ${a.placa}\n` +
+  `• Código #${String(a.id).padStart(4, '0')}\n` +
+  `Nome: ${a.cliente_nome}`
+
 function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
   const linhas: [string, string][] = [
     ['Serviço', a.servico.nome],
@@ -331,6 +340,7 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
           </div>
         ))}
       </dl>
+      <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
       <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
       <Botao texto="Voltar ao início" variante="contorno" onClick={() => navegar('/inicio', true)} />
     </main>

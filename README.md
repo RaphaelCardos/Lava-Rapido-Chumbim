@@ -101,6 +101,13 @@ Se for menos que `CAPACIDADE` (2), o horário aparece. Um serviço de 60 min às
 10:30, então não aparece se 10:30 já estiver lotado. Mudou o horário no `config.py`? O app e o site
 mudam sozinhos (a agenda e o texto de funcionamento vêm da API).
 
+### Botão de WhatsApp
+
+O número fica em `WHATSAPP` no `config.py` (só números, com 55 + DDD, ex.: `"5511987654321"`).
+O app e o site mostram o botão em três lugares: tela de login (link pequeno), Início ("Dúvidas?")
+e depois de agendar ("Avisar no WhatsApp", já com serviço, dia, hora, placa e código escritos).
+Com `WHATSAPP = ""` o botão some.
+
 ## Como rodar
 
 Precisa de: Python 3.11+, Node 20+ e PostgreSQL (ou Docker).

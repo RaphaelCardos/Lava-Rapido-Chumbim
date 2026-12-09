@@ -33,6 +33,9 @@ settings = Settings()
 NOME_DA_LOJA = "Lava Jato do Chumbinho"
 SLOGAN = "Seu carro sempre como novo"
 FORMAS_DE_PAGAMENTO = "Dinheiro, Pix ou cartão, no local"
+# WhatsApp da loja: só números, com 55 (Brasil) + DDD + número. Ex.: "5511987654321".
+# Vazio = o botão de WhatsApp some do app e do site.
+WHATSAPP = ""
 
 # Regras de agendamento
 # Horário de cada dia: dia da semana -> (abre, fecha). Dia que não está aqui = fechado.

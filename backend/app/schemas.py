@@ -39,6 +39,7 @@ class LojaOut(BaseModel):
     slogan: str
     funcionamento: str  # ex.: "Segunda a sábado, das 8h às 18h"
     pagamento: str
+    whatsapp: str  # só números, ex.: "5511987654321" ("" = sem WhatsApp)
 
 
 class ServicoOut(BaseModel):

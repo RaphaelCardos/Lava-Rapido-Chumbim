@@ -102,6 +102,7 @@ def dados_da_loja():
         slogan=config.SLOGAN,
         funcionamento=texto_funcionamento(),
         pagamento=config.FORMAS_DE_PAGAMENTO,
+        whatsapp="".join(c for c in config.WHATSAPP if c.isdigit()),
     )
 
 

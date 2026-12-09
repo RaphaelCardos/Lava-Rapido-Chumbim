@@ -7,7 +7,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { listarServicos, meusAgendamentos, type Agendamento, type Servico } from '@/api'
-import { CartaoAgendamento, Carregando, Logo, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
+import { BotaoWhatsApp, CartaoAgendamento, Carregando, Logo, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
 import { reais, saudacao } from '@/formatar'
 import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
@@ -121,6 +121,14 @@ export default function Inicio() {
               <Text style={estilos.infoTitulo}>{loja.funcionamento}</Text>
               <Text style={estilos.servicoDesc}>{loja.pagamento}</Text>
             </View>
+          </View>
+        )}
+
+        {/* WhatsApp: some sozinho se a loja não tiver número ------------- */}
+        {!!loja?.whatsapp && (
+          <View style={{ gap: 10 }}>
+            <TituloSecao>Dúvidas?</TituloSecao>
+            <BotaoWhatsApp mensagem={`Olá! Sou ${cliente?.nome ?? 'cliente'} e tenho uma dúvida.`} />
           </View>
         )}
       </View>

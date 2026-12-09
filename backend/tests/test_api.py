@@ -53,6 +53,7 @@ def test_loja_e_servicos_vem_do_servidor(client):
     loja = client.get("/api/loja").json()
     assert loja["nome"] == "Lava Jato do Chumbinho"
     assert loja["funcionamento"] == "Sexta, 18h30 às 22h · Sábado, 7h às 16h · Domingo, 10h às 15h"
+    assert loja["whatsapp"].isdigit() or loja["whatsapp"] == ""
     servico = client.get("/api/servicos").json()[0]
     assert servico["descricao"] and servico["icone"] == "water-outline"
 

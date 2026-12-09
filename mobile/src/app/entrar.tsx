@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { AVISO_SERVIDOR_ACORDANDO, Botao, Campo, Logo, MensagemErro, useDemorando } from '@/componentes'
+import { AVISO_SERVIDOR_ACORDANDO, Botao, BotaoWhatsApp, Campo, Logo, MensagemErro, useDemorando } from '@/componentes'
 import { mascaraTelefone, senhaValida, telefoneValido } from '@/formatar'
 import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
@@ -87,6 +87,7 @@ export default function Entrar() {
             Ainda não tem conta? <Text style={{ color: cores.ciano, fontWeight: '800' }}>Criar conta</Text>
           </Text>
         </Pressable>
+        <BotaoWhatsApp discreto texto="Dúvidas? Fale com a gente no WhatsApp" mensagem="Olá! Tenho uma dúvida sobre o lava jato." />
       </ScrollView>
     </KeyboardAvoidingView>
   )

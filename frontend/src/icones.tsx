@@ -24,6 +24,7 @@ import {
   lockClosedOutline,
   logInOutline,
   logOutOutline,
+  logoWhatsapp,
   moonOutline,
   partlySunnyOutline,
   personCircle,
@@ -45,7 +46,7 @@ const ICONES: Record<string, string> = {
   alertCircleOutline, arrowForward, brushOutline, calendar, calendarClearOutline, calendarOutline,
   callOutline, carOutline, carSportOutline, checkmark, checkmarkCircleOutline, closeCircleOutline,
   colorWandOutline, diamondOutline, eyeOffOutline, eyeOutline, flashOutline, home, leafOutline,
-  lockClosedOutline, logInOutline, logOutOutline, moonOutline, phonePortraitOutline, partlySunnyOutline, personCircle, personOutline,
+  lockClosedOutline, logInOutline, logOutOutline, logoWhatsapp, moonOutline, phonePortraitOutline, partlySunnyOutline, personCircle, personOutline,
   saveOutline, shieldCheckmarkOutline, snowOutline, sparklesOutline, starOutline, sunnyOutline,
   thumbsUpOutline, timeOutline, water, waterOutline,
 }

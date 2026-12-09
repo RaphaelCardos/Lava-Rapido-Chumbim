@@ -14,6 +14,7 @@ export interface Loja {
   slogan: string
   funcionamento: string
   pagamento: string
+  whatsapp: string // só números, ex.: "5511987654321" ("" = loja sem WhatsApp)
 }
 
 export interface Servico {

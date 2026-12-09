@@ -16,7 +16,7 @@ import {
   type DiaDisponivel,
   type Servico,
 } from '@/api'
-import { Botao, Campo, Carregando, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
+import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
 import {
   dataCurta,
   dataPorExtenso,
@@ -321,6 +321,15 @@ function GrupoHorarios(props: {
   )
 }
 
+/** Texto que vai pronto para o WhatsApp da loja depois de agendar. */
+const mensagemDoAgendamento = (a: Agendamento) =>
+  `Olá! Acabei de agendar pelo app:\n` +
+  `• ${a.servico.nome}\n` +
+  `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
+  `• Placa ${a.placa}\n` +
+  `• Código #${String(a.id).padStart(4, '0')}\n` +
+  `Nome: ${a.cliente_nome}`
+
 function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
   const cores = useCores()
   const estilos = useEstilos(criarEstilos)
@@ -351,6 +360,7 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
       </View>
       {/* dismissTo fecha esta tela e volta para as abas já abertas, trocando de aba.
           (router.push/replace aqui empilharia uma segunda cópia das abas.) */}
+      <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
       <Botao texto="Ver meus horários" icone="calendar-outline" onPress={() => router.dismissTo('/agendamentos')} />
       <Botao texto="Voltar ao início" variante="contorno" onPress={() => router.dismissTo('/inicio')} />
     </ScrollView>

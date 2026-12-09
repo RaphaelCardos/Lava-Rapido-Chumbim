@@ -5,6 +5,7 @@ import type { Agendamento } from './api'
 import { AVISO_SERVIDOR_ACORDANDO, useDemorando } from './demora'
 import { dataCurta, hora, reais } from './formatar'
 import { Icone } from './icones'
+import { useLoja } from './loja'
 import { escolherTema, useTema, type PreferenciaTema } from './tema'
 
 export function Logo({ largura = 420 }: { largura?: number }) {
@@ -176,4 +177,29 @@ export function BotaoTema() {
 
 export function TituloSecao({ children }: { children: ReactNode }) {
   return <h2 className="titulo-secao">{children}</h2>
+}
+
+/** Link que abre a conversa com a loja no WhatsApp, já com a mensagem escrita. */
+const linkWhatsApp = (numero: string, mensagem: string) =>
+  `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}`
+
+/**
+ * Botão "Falar no WhatsApp". O número vem da API (WHATSAPP em backend/app/config.py).
+ * Se a loja não tiver número, o botão não aparece.
+ * discreto = só um link pequeno.
+ */
+export function BotaoWhatsApp(props: { mensagem: string; texto?: string; discreto?: boolean }) {
+  const loja = useLoja()
+  if (!loja?.whatsapp) return null
+  return (
+    <a
+      className={props.discreto ? 'whats-discreto' : 'botao botao-whats'}
+      href={linkWhatsApp(loja.whatsapp, props.mensagem)}
+      target="_blank"
+      rel="noopener noreferrer"
+    >
+      <Icone nome="logo-whatsapp" tamanho={props.discreto ? 18 : 20} />
+      {props.texto ?? 'Falar no WhatsApp'}
+    </a>
+  )
 }
