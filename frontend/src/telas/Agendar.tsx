@@ -1,0 +1,331 @@
+// Agendamento numa tela só (igual ao app): serviço -> dia -> horário -> confirmar.
+// No computador o resumo fica numa coluna à direita; no celular, numa barra fixa embaixo.
+import { useEffect, useState, type ReactNode } from 'react'
+
+import {
+  agendar,
+  listarDisponibilidade,
+  listarHorarios,
+  listarServicos,
+  type Agendamento,
+  type DiaDisponivel,
+  type Servico,
+} from '../api'
+import { Botao, Campo, Carregando, MensagemErro, TituloSecao } from '../componentes'
+import {
+  dataCurta,
+  dataPorExtenso,
+  diaDaSemanaCurto,
+  hora,
+  isoDoDia,
+  limparPlaca,
+  mesCurto,
+  paraData,
+  placaValida,
+  reais,
+} from '../formatar'
+import { Icone } from '../icones'
+import { navegar } from '../rotas'
+import { useSessao } from '../sessao'
+
+export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
+  const { cliente } = useSessao()
+  const [servicos, setServicos] = useState<Servico[]>([])
+  const [servico, setServico] = useState<Servico | null>(null)
+  const [dias, setDias] = useState<DiaDisponivel[] | null>(null)
+  const [dia, setDia] = useState<string | null>(null)
+  const [horarios, setHorarios] = useState<string[] | null>(null)
+  const [horario, setHorario] = useState<string | null>(null)
+  const [placa, setPlaca] = useState(cliente?.placa ?? '')
+  const [trocandoPlaca, setTrocandoPlaca] = useState(false)
+  const [enviando, setEnviando] = useState(false)
+  const [erro, setErro] = useState('')
+  const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
+  const [recarregar, setRecarregar] = useState(0) // aumentar este número busca tudo de novo
+
+  // Trocar serviço, dia ou recarregar limpa o que depende deles (mostra "carregando").
+  function escolherServico(s: Servico) {
+    setServico(s)
+    setDias(null)
+    setHorarios(null)
+    setHorario(null)
+  }
+  function escolherDia(d: string) {
+    setDia(d)
+    setHorarios(null)
+    setHorario(null)
+  }
+  function atualizarTudo() {
+    setErro('')
+    setDias(null)
+    setHorarios(null)
+    setHorario(null)
+    setRecarregar((n) => n + 1)
+  }
+
+  // 1) Serviços. Se veio ?servico=ID do Início, já deixa escolhido.
+  useEffect(() => {
+    listarServicos()
+      .then((lista) => {
+        setServicos(lista)
+        setServico(lista.find((s) => String(s.id) === servicoInicial) ?? lista[0] ?? null)
+      })
+      .catch((e: Error) => setErro(e.message))
+  }, [servicoInicial])
+
+  // 2) Dias com vaga. Já seleciona o primeiro dia que tiver horário.
+  useEffect(() => {
+    if (!servico) return
+    let ativo = true // ignora respostas antigas se a pessoa trocar de serviço rápido
+    listarDisponibilidade(servico.id, isoDoDia(new Date()))
+      .then((lista) => {
+        if (!ativo) return
+        setDias(lista)
+        setDia((atual) => {
+          const atualTemVaga = lista.some((d) => d.dia === atual && d.livres > 0)
+          return atualTemVaga ? atual : (lista.find((d) => d.livres > 0)?.dia ?? null)
+        })
+      })
+      .catch((e: Error) => ativo && setErro(e.message))
+    return () => {
+      ativo = false
+    }
+  }, [servico, recarregar])
+
+  // 3) Horários livres do dia escolhido.
+  useEffect(() => {
+    if (!servico || !dia) return
+    let ativo = true
+    listarHorarios(servico.id, dia)
+      .then((lista) => ativo && setHorarios(lista))
+      .catch((e: Error) => ativo && setErro(e.message))
+    return () => {
+      ativo = false
+    }
+  }, [servico, dia, recarregar])
+
+  async function confirmar() {
+    if (!servico || !horario || !placaValida(placa)) return
+    setErro('')
+    setEnviando(true)
+    try {
+      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa }))
+      window.scrollTo(0, 0)
+    } catch (e) {
+      atualizarTudo() // alguém pegou o horário antes: atualiza as listas
+      setErro((e as Error).message)
+    } finally {
+      setEnviando(false)
+    }
+  }
+
+  if (confirmado) return <Confirmacao agendamento={confirmado} />
+
+  const manha = horarios?.filter((h) => hora(h) < '12:00') ?? []
+  const tarde = horarios?.filter((h) => hora(h) >= '12:00') ?? []
+  const podeConfirmar = !!horario && placaValida(placa)
+  const textoBotao = horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'
+
+  return (
+    <main className="conteudo agendar">
+      <div className="agendar-escolhas pilha-grande">
+        <div className="agendar-titulo">
+          <button type="button" className="voltar" onClick={() => history.back()}>
+            ‹ Voltar
+          </button>
+          <h1>Agendar</h1>
+        </div>
+
+        {erro && <MensagemErro texto={erro} onTentarDeNovo={atualizarTudo} />}
+
+        <Secao titulo="Serviço">
+          <div className="fita">
+            {servicos.map((s) => {
+              const ativo = s.id === servico?.id
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  className={`opcao-servico ${ativo ? 'ativo' : ''}`}
+                  aria-pressed={ativo}
+                  onClick={() => !ativo && escolherServico(s)}
+                >
+                  <Icone nome={s.icone} tamanho={22} />
+                  <b>{s.nome}</b>
+                  <span>
+                    {reais(s.preco_centavos)} · {s.duracao_minutos} min
+                  </span>
+                </button>
+              )
+            })}
+          </div>
+        </Secao>
+
+        <Secao titulo="Dia">
+          {dias === null ? (
+            <Carregando texto="Vendo os dias com vaga…" />
+          ) : (
+            <div className="fita">
+              {dias.map((d) => (
+                <BotaoDia
+                  key={d.dia}
+                  item={d}
+                  ativo={d.dia === dia}
+                  hoje={d.dia === dias[0]?.dia} // a lista sempre começa no dia de hoje
+                  onClick={() => d.dia !== dia && escolherDia(d.dia)}
+                />
+              ))}
+            </div>
+          )}
+        </Secao>
+
+        <Secao titulo={dia ? `Horário · ${dataCurta(dia)}` : 'Horário'}>
+          {!dia ? (
+            dias && <p className="suave">Nenhum dia com vaga nas próximas semanas.</p>
+          ) : horarios === null ? (
+            <Carregando texto="Buscando horários livres…" />
+          ) : horarios.length === 0 ? (
+            <p className="suave">Esse dia lotou. Escolha outro dia acima.</p>
+          ) : (
+            <div className="pilha">
+              <GrupoHorarios titulo="Manhã" icone="sunny-outline" lista={manha} escolhido={horario} onEscolher={setHorario} />
+              <GrupoHorarios titulo="Tarde" icone="partly-sunny-outline" lista={tarde} escolhido={horario} onEscolher={setHorario} />
+            </div>
+          )}
+        </Secao>
+
+        <Secao titulo="Para quem">
+          <div className="cartao para-quem">
+            <Icone nome="person-circle" tamanho={36} />
+            <div>
+              <b>{cliente?.nome}</b>
+              <p className="suave">Placa {placa || '—'}</p>
+            </div>
+            {!trocandoPlaca && (
+              <button type="button" className="link" onClick={() => setTrocandoPlaca(true)}>
+                Outro carro?
+              </button>
+            )}
+          </div>
+          {trocandoPlaca && (
+            <Campo
+              rotulo="Placa só para este agendamento"
+              icone="car-outline"
+              placeholder="ABC1D23"
+              className="placa-input"
+              value={placa}
+              onChange={(e) => setPlaca(limparPlaca(e.target.value))}
+              erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+            />
+          )}
+        </Secao>
+      </div>
+
+      {/* Resumo: coluna à direita no computador, barra fixa embaixo no celular */}
+      <aside className="resumo">
+        <h2 className="resumo-titulo">Resumo</h2>
+        <dl className="resumo-lista">
+          <dt>Serviço</dt>
+          <dd>{servico?.nome ?? '—'}</dd>
+          <dt>Quando</dt>
+          <dd>{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : '—'}</dd>
+          <dt>Placa</dt>
+          <dd>{placa || '—'}</dd>
+        </dl>
+        <div className="resumo-total">
+          <div className="resumo-celular">
+            <b>{servico?.nome ?? 'Escolha um serviço'}</b>
+            <span className="suave">{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : 'Escolha o dia e o horário'}</span>
+          </div>
+          <span className="resumo-rotulo">Total</span>
+          <b className="resumo-preco">{servico ? reais(servico.preco_centavos) : ''}</b>
+        </div>
+        <Botao texto={textoBotao} icone="checkmark-circle-outline" onClick={confirmar} carregando={enviando} desativado={!podeConfirmar} />
+      </aside>
+    </main>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Pedaços da tela
+// ---------------------------------------------------------------------------
+function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="pilha">
+      <TituloSecao>{titulo}</TituloSecao>
+      {children}
+    </section>
+  )
+}
+
+function BotaoDia({ item, ativo, hoje, onClick }: { item: DiaDisponivel; ativo: boolean; hoje: boolean; onClick: () => void }) {
+  const semVaga = item.livres === 0
+  return (
+    <button type="button" className={`opcao-dia ${ativo ? 'ativo' : ''}`} disabled={semVaga} aria-pressed={ativo} onClick={onClick}>
+      <span>{hoje ? 'Hoje' : diaDaSemanaCurto(item.dia)}</span>
+      <b>{paraData(item.dia).getDate()}</b>
+      <span>{mesCurto(item.dia)}</span>
+      <small>{item.fechado ? 'fechado' : semVaga ? 'lotado' : `${item.livres} vagas`}</small>
+    </button>
+  )
+}
+
+function GrupoHorarios(props: {
+  titulo: string
+  icone: string
+  lista: string[]
+  escolhido: string | null
+  onEscolher: (h: string) => void
+}) {
+  if (props.lista.length === 0) return null
+  return (
+    <div className="pilha-pequena">
+      <p className="suave rotulo-grupo">
+        <Icone nome={props.icone} tamanho={16} /> {props.titulo}
+      </p>
+      <div className="horarios">
+        {props.lista.map((h) => (
+          <button
+            key={h}
+            type="button"
+            className={`opcao-horario ${h === props.escolhido ? 'ativo' : ''}`}
+            aria-pressed={h === props.escolhido}
+            onClick={() => props.onEscolher(h)}
+          >
+            {hora(h)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
+  const linhas: [string, string][] = [
+    ['Serviço', a.servico.nome],
+    ['Data', dataPorExtenso(a.inicio.slice(0, 10))],
+    ['Horário', `${hora(a.inicio)} às ${hora(a.fim)}`],
+    ['Placa', a.placa],
+    ['Valor', reais(a.servico.preco_centavos)],
+    ['Código', `#${String(a.id).padStart(4, '0')}`],
+  ]
+  return (
+    <main className="conteudo estreito pilha-grande confirmacao">
+      <span className="check">
+        <Icone nome="checkmark" tamanho={44} />
+      </span>
+      <h1>Agendamento confirmado!</h1>
+      <p className="suave">Obrigado, {a.cliente_nome.split(' ')[0]}! Chegue uns 5 minutos antes. 😉</p>
+      <dl className="cartao confirmacao-lista">
+        {linhas.map(([rotulo, valor]) => (
+          <div key={rotulo}>
+            <dt>{rotulo}</dt>
+            <dd>{valor}</dd>
+          </div>
+        ))}
+      </dl>
+      <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
+      <Botao texto="Voltar ao início" variante="contorno" onClick={() => navegar('/inicio', true)} />
+    </main>
+  )
+}
