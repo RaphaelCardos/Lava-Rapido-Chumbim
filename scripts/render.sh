@@ -50,11 +50,11 @@ alvo="$(servico "${2:-api}")"
 case "$comando" in
   logs)
     echo "Logs ao vivo de $alvo (Ctrl+C para parar)…"
-    render logs --resources "$(id_do_servico "$alvo")" --tail -o text
+    render logs --resources "$(id_do_servico "$alvo")" --tail --start "$(date -u -d "-10 min" +%Y-%m-%dT%H:%M:%SZ)" -o text
     ;;
   erros)
     echo "Erros ao vivo de $alvo (Ctrl+C para parar)…"
-    render logs --resources "$(id_do_servico "$alvo")" --tail --level error,critical -o text
+    render logs --resources "$(id_do_servico "$alvo")" --tail --start "$(date -u -d "-10 min" +%Y-%m-%dT%H:%M:%SZ)" --level error,critical -o text
     ;;
   deploys)
     render deploys list "$(id_do_servico "$alvo")" -o text
