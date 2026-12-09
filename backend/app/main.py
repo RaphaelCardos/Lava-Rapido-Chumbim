@@ -26,7 +26,7 @@ from datetime import date, timedelta
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
 from . import admin, config, horarios
@@ -156,6 +156,13 @@ def cadastrar(dados: CadastroIn, db: Session = Depends(get_db)):
     cliente = Cliente(nome=dados.nome, telefone=dados.telefone, placa=dados.placa,
                       senha_hash=gerar_hash(dados.senha))
     db.add(cliente)
+    db.flush()  # gera o id do cliente
+    # Quem agendou sem cadastro e agora criou a conta: os agendamentos dele passam a aparecer nela.
+    db.execute(
+        update(Agendamento)
+        .where(Agendamento.cliente_telefone == cliente.telefone, Agendamento.cliente_id.is_(None))
+        .values(cliente_id=cliente.id)
+    )
     db.commit()
     return SessaoOut(token=criar_sessao(db, cliente), cliente=cliente)
 
@@ -224,6 +231,8 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         nome, telefone, placa = cliente.nome, cliente.telefone, dados.placa or cliente.placa
     elif dados.cliente_nome and dados.cliente_telefone and dados.placa:  # site, sem login
         nome, telefone, placa = dados.cliente_nome, dados.cliente_telefone, dados.placa
+        # Se esse telefone já tem conta, o agendamento aparece nela também.
+        cliente = db.scalar(select(Cliente).where(Cliente.telefone == telefone))
     else:
         raise HTTPException(status_code=422, detail="Informe nome, telefone e placa (ou entre na sua conta).")
 

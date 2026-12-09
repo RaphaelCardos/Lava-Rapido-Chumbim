@@ -44,8 +44,24 @@ export default function App() {
   if (mostrarAbertura) return <Abertura onFim={fimDaAbertura} />
   if (!carregado) return <div className="tela-preta" />
 
-  // Sem login: só as telas de entrar e criar conta.
+  // Sem login: entrar, criar conta ou agendar sem cadastro.
   if (!cliente) {
+    if (rota.caminho === '/agendar')
+      return (
+        <div className="app sem-abas">
+          <header className="topo">
+            <div className="conteudo topo-linha">
+              <a href="#/entrar" className="topo-logo" aria-label="Voltar para o login">
+                <img src="/logo-principal.jpg" alt="Lava Jato do Chumbinho" width={1200} height={684} />
+              </a>
+              <a href="#/entrar" className="topo-entrar">
+                Entrar
+              </a>
+            </div>
+          </header>
+          <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />
+        </div>
+      )
     if (rota.caminho !== '/entrar' && rota.caminho !== '/cadastro') return <Redirecionar para="/entrar" />
     return <Entrar modo={rota.caminho === '/cadastro' ? 'cadastro' : 'entrar'} />
   }

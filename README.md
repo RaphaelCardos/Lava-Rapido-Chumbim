@@ -108,6 +108,13 @@ O app e o site mostram o botão em três lugares: tela de login (link pequeno), 
 e depois de agendar ("Avisar no WhatsApp", já com serviço, dia, hora, placa e código escritos).
 Com `WHATSAPP = ""` o botão some.
 
+### Agendar sem cadastro (site)
+
+Na tela de login do site tem o botão **Agendar sem cadastro**: a pessoa escolhe serviço, dia e
+horário e informa só nome, telefone e placa (o site lembra esses dados na próxima vez).
+Se depois ela criar uma conta com o mesmo telefone, os agendamentos feitos sem cadastro aparecem
+na conta. O administrador vê esses agendamentos na Agenda do Painel com a marca "sem conta".
+
 ### Painel do administrador (site)
 
 Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê a aba **Painel**:

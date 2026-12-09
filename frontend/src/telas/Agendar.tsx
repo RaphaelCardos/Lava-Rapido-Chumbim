@@ -19,17 +19,35 @@ import {
   hora,
   isoDoDia,
   limparPlaca,
+  mascaraTelefone,
   mesCurto,
+  nomeValido,
   paraData,
   placaValida,
   reais,
+  telefoneValido,
 } from '../formatar'
 import { Icone } from '../icones'
 import { navegar } from '../rotas'
 import { useSessao } from '../sessao'
 
+// Visitante (sem conta): o site lembra nome, telefone e placa para a próxima vez.
+const CHAVE_VISITANTE = 'lavajato.visitante'
+function lerVisitante() {
+  try {
+    return { nome: '', telefone: '', ...JSON.parse(localStorage.getItem(CHAVE_VISITANTE) ?? '{}') } as {
+      nome: string
+      telefone: string
+      placa?: string
+    }
+  } catch {
+    return { nome: '', telefone: '' }
+  }
+}
+
 export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const { cliente } = useSessao()
+  const [visitante, setVisitante] = useState(() => (cliente ? null : lerVisitante()))
   const [servicos, setServicos] = useState<Servico[]>([])
   const [servico, setServico] = useState<Servico | null>(null)
   const [dias, setDias] = useState<DiaDisponivel[] | null>(null)
@@ -37,7 +55,8 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const [dia, setDia] = useState<string | null>(null)
   const [horarios, setHorarios] = useState<string[] | null>(null)
   const [horario, setHorario] = useState<string | null>(null)
-  const [placa, setPlaca] = useState(cliente?.placa ?? '')
+  const [placa, setPlaca] = useState(cliente?.placa ?? visitante?.placa ?? '')
+  const [tentou, setTentou] = useState(false)
   const [trocandoPlaca, setTrocandoPlaca] = useState(false)
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
@@ -109,12 +128,20 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
     }
   }, [servico, dia, recarregar])
 
+  const visitanteOk = !visitante || (nomeValido(visitante.nome) && telefoneValido(visitante.telefone))
+
   async function confirmar() {
-    if (!servico || !horario || !placaValida(placa)) return
+    setTentou(true)
+    if (!servico || !horario || !placaValida(placa) || !visitanteOk) return
     setErro('')
     setEnviando(true)
     try {
-      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa }))
+      const pedido = visitante
+        ? { cliente_nome: visitante.nome.trim(), cliente_telefone: visitante.telefone }
+        : {}
+      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, ...pedido })
+      if (visitante) localStorage.setItem(CHAVE_VISITANTE, JSON.stringify({ ...visitante, placa }))
+      setConfirmado(feito)
       window.scrollTo(0, 0)
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
@@ -124,12 +151,13 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
     }
   }
 
-  if (confirmado) return <Confirmacao agendamento={confirmado} />
+  if (confirmado) return <Confirmacao agendamento={confirmado} visitante={!!visitante} />
 
   const manha = horarios?.filter((h) => hora(h) < '12:00') ?? []
   const tarde = horarios?.filter((h) => hora(h) >= '12:00' && hora(h) < '18:00') ?? []
   const noite = horarios?.filter((h) => hora(h) >= '18:00') ?? []
-  const podeConfirmar = !!horario && placaValida(placa)
+  // Visitante: o botão fica ativo com o horário escolhido; se faltar algum dado, aparece o erro no campo.
+  const podeConfirmar = !!horario && (visitante ? true : placaValida(placa))
   const textoBotao = horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'
 
   return (
@@ -201,31 +229,70 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
           )}
         </Secao>
 
-        <Secao titulo="Para quem">
-          <div className="cartao para-quem">
-            <Icone nome="person-circle" tamanho={36} />
-            <div>
-              <b>{cliente?.nome}</b>
-              <p className="suave">Placa {placa || '—'}</p>
-            </div>
-            {!trocandoPlaca && (
-              <button type="button" className="link" onClick={() => setTrocandoPlaca(true)}>
-                Outro carro?
-              </button>
-            )}
-          </div>
-          {trocandoPlaca && (
+        {visitante ? (
+          <Secao titulo="Seus dados">
+            <p className="suave">
+              Sem cadastro: só precisamos disso para confirmar.{' '}
+              <a href="#/entrar" className="link">
+                Já tenho conta
+              </a>
+            </p>
             <Campo
-              rotulo="Placa só para este agendamento"
+              rotulo="Seu nome"
+              icone="person-outline"
+              placeholder="Como podemos te chamar?"
+              autoComplete="name"
+              value={visitante.nome}
+              onChange={(e) => setVisitante({ ...visitante, nome: e.target.value })}
+              erro={tentou && !nomeValido(visitante.nome) ? 'Informe seu nome.' : ''}
+            />
+            <Campo
+              rotulo="Telefone / WhatsApp"
+              icone="call-outline"
+              placeholder="(11) 98765-4321"
+              inputMode="tel"
+              autoComplete="tel"
+              value={visitante.telefone}
+              onChange={(e) => setVisitante({ ...visitante, telefone: mascaraTelefone(e.target.value) })}
+              erro={tentou && !telefoneValido(visitante.telefone) ? 'Ex.: (11) 98765-4321' : ''}
+            />
+            <Campo
+              rotulo="Placa do carro"
               icone="car-outline"
               placeholder="ABC1D23"
               className="placa-input"
               value={placa}
               onChange={(e) => setPlaca(limparPlaca(e.target.value))}
-              erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+              erro={tentou && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
             />
-          )}
-        </Secao>
+          </Secao>
+        ) : (
+          <Secao titulo="Para quem">
+            <div className="cartao para-quem">
+              <Icone nome="person-circle" tamanho={36} />
+              <div>
+                <b>{cliente?.nome}</b>
+                <p className="suave">Placa {placa || '—'}</p>
+              </div>
+              {!trocandoPlaca && (
+                <button type="button" className="link" onClick={() => setTrocandoPlaca(true)}>
+                  Outro carro?
+                </button>
+              )}
+            </div>
+            {trocandoPlaca && (
+              <Campo
+                rotulo="Placa só para este agendamento"
+                icone="car-outline"
+                placeholder="ABC1D23"
+                className="placa-input"
+                value={placa}
+                onChange={(e) => setPlaca(limparPlaca(e.target.value))}
+                erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+              />
+            )}
+          </Secao>
+        )}
       </div>
 
       {/* Resumo: coluna à direita no computador, barra fixa embaixo no celular */}
@@ -316,7 +383,7 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
 
-function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
+function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; visitante: boolean }) {
   const linhas: [string, string][] = [
     ['Serviço', a.servico.nome],
     ['Data', dataPorExtenso(a.inicio.slice(0, 10))],
@@ -341,8 +408,21 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
         ))}
       </dl>
       <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
-      <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
-      <Botao texto="Voltar ao início" variante="contorno" onClick={() => navegar('/inicio', true)} />
+      {visitante ? (
+        <>
+          <p className="suave">
+            Quer ver e cancelar seus horários pelo site? Crie uma conta com o mesmo telefone: este
+            agendamento já aparece nela.
+          </p>
+          <Botao texto="Criar conta" icone="person-outline" onClick={() => navegar('/cadastro', true)} />
+          <Botao texto="Fazer outro agendamento" variante="contorno" onClick={() => window.location.reload()} />
+        </>
+      ) : (
+        <>
+          <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
+          <Botao texto="Voltar ao início" variante="contorno" onClick={() => navegar('/inicio', true)} />
+        </>
+      )}
     </main>
   )
 }

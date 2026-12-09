@@ -416,6 +416,15 @@ img { display: block; }
 .confirmacao-lista dt { color: var(--suave); }
 .confirmacao-lista dd { margin: 0; font-weight: 700; text-align: right; }
 
+/* ---------------- Agendar sem cadastro ---------------- */
+.ou { display: flex; align-items: center; gap: 12px; color: var(--suave); font-size: .85rem; }
+.ou::before, .ou::after { content: ""; flex: 1; height: 1px; background: var(--borda); }
+.topo-entrar {
+  margin-left: auto; padding: 8px 18px; border: 1.5px solid var(--ciano); border-radius: 999px;
+  color: var(--ciano); font-weight: 700; text-decoration: none;
+}
+.topo-entrar:hover { background: var(--superficie-alta); }
+
 /* ---------------- Painel do administrador ---------------- */
 :root { --ok: #34d17a; --ok-fundo: #0e2a1b; --aviso-fundo: #2a2210; --aviso: #ffc94d; }
 [data-tema="claro"] { --ok: #1b7a43; --ok-fundo: #e3f5ea; --aviso-fundo: #fff6dc; --aviso: #8a5a00; }
@@ -558,6 +567,7 @@ p.item-agenda-linha { justify-content: flex-start; }
   .conteudo { padding: 16px; }
   .topo-linha { justify-content: center; position: relative; }
   .botao-tema { position: absolute; right: 16px; }
+  .topo-entrar { position: absolute; right: 16px; padding: 6px 14px; }
   .topo-logo img { height: 46px; }
   .topo-menu { display: none; }
   .app { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }

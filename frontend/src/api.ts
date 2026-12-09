@@ -131,7 +131,14 @@ export const atualizarMeusDados = (dados: { nome: string; placa: string }) =>
   chamar<Cliente>('/api/me', json('PUT', dados))
 
 // Agendamentos (precisam de login)
-export const agendar = (dados: { servico_id: number; inicio: string; placa?: string }) =>
+// Sem login (visitante): manda também cliente_nome e cliente_telefone.
+export const agendar = (dados: {
+  servico_id: number
+  inicio: string
+  placa?: string
+  cliente_nome?: string
+  cliente_telefone?: string
+}) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
 export const meusAgendamentos = () => chamar<Agendamento[]>('/api/me/agendamentos')
 export const cancelarAgendamento = (id: number) => chamar<void>(`/api/me/agendamentos/${id}`, { method: 'DELETE' })

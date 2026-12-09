@@ -212,3 +212,13 @@ def test_encaixe_pelo_admin(client, monkeypatch):
     client.post("/api/admin/agendamentos", json=dados, headers=adm)
     assert client.post("/api/admin/agendamentos", json=dados, headers=adm).status_code == 409  # lotou
 
+
+def test_visitante_agenda_e_depois_cria_conta(client):
+    assert agendar(client, 1, f"{SABADO}T09:00:00").status_code == 201   # sem login (telefone 11988887777)
+    token = cadastrar(client).json()["token"]                             # cria conta com o mesmo telefone
+    meus = client.get("/api/me/agendamentos", headers=cabecalho(token)).json()
+    assert [a["inicio"] for a in meus] == [f"{SABADO}T09:00:00"]
+    # Já com conta, agendar "como visitante" com esse telefone também aparece na conta.
+    agendar(client, 1, f"{SABADO}T10:00:00")
+    assert len(client.get("/api/me/agendamentos", headers=cabecalho(token)).json()) == 2
+

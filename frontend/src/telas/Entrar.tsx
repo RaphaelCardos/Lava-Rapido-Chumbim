@@ -129,6 +129,10 @@ export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
           />
           {demorando && <p className="aviso">{AVISO_SERVIDOR_ACORDANDO}</p>}
         </form>
+        <div className="ou">
+          <span>ou</span>
+        </div>
+        <Botao texto="Agendar sem cadastro" icone="calendar-outline" variante="contorno" onClick={() => navegar('/agendar')} />
         <BotaoWhatsApp discreto texto="Dúvidas? Fale com a gente no WhatsApp" mensagem="Olá! Tenho uma dúvida sobre o lava jato." />
       </div>
     </main>
