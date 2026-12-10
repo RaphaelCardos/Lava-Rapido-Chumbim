@@ -425,6 +425,23 @@ img { display: block; }
 }
 .topo-entrar:hover { background: var(--superficie-alta); }
 
+/* ---------------- Forma de pagamento ---------------- */
+.opcoes-pagamento { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.opcao-pagamento {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 14px 6px;
+  background: var(--superficie); border: 1.5px solid var(--borda); border-radius: var(--raio);
+  color: var(--texto); font-weight: 700;
+}
+.opcao-pagamento .icone { color: var(--ciano); }
+.opcao-pagamento:hover { border-color: var(--azul); }
+.opcao-pagamento.ativo { background: var(--botao); border-color: var(--ciano); color: var(--branco); }
+.opcao-pagamento.ativo .icone { color: var(--branco); }
+.chave-pix {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; text-align: center;
+  padding: 16px; border: 1.5px dashed var(--ciano); border-radius: var(--raio); background: var(--superficie);
+}
+.chave-pix b { font-size: 1.1rem; overflow-wrap: anywhere; }
+
 /* ---------------- Cupom ---------------- */
 .cupom-linha { display: flex; align-items: flex-start; gap: 8px; }
 .cupom-linha .campo { flex: 1; min-width: 0; }
@@ -522,6 +539,7 @@ p.item-agenda-linha { justify-content: flex-start; }
 .acao:disabled { opacity: .5; cursor: wait; }
 .acao-ok { color: var(--ok); }
 .acao-ok:hover:not(:disabled) { border-color: var(--ok); }
+.acao-sugerida { border-color: var(--ok); background: var(--ok-fundo); }
 .acao-perigo { color: var(--erro); }
 .acao-perigo:hover:not(:disabled) { border-color: var(--erro); }
 
@@ -533,6 +551,7 @@ p.item-agenda-linha { justify-content: flex-start; }
 }
 .escolha:hover { border-color: var(--azul); }
 .escolha[aria-pressed="true"], .escolha[aria-checked="true"] { background: var(--botao); border-color: var(--ciano); color: var(--branco); }
+.escolhas.icones { gap: 6px; }
 .escolhas.icones .escolha { width: 44px; justify-content: center; padding: 0; }
 .encaixe { border-color: var(--azul); }
 
@@ -549,6 +568,30 @@ p.item-agenda-linha { justify-content: flex-start; }
 .numero b { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
 .numero.destaque { background: var(--superficie-alta); border-color: var(--ok); }
 .numero.destaque b { color: var(--ok); }
+.numero-botao { text-align: left; color: var(--texto); cursor: pointer; transition: border-color .15s; }
+.numero-botao:hover { border-color: var(--azul); }
+.numero-botao.aberto { border-color: var(--ciano); background: var(--superficie-alta); }
+.numero-ver { display: inline-flex; align-items: center; gap: 4px; margin-top: 2px; color: var(--ciano); font-size: .78rem; font-weight: 700; }
+.detalhe-ancora { scroll-margin-top: 90px; }
+.detalhe { display: flex; flex-direction: column; gap: 12px; border-color: var(--ciano); }
+.detalhe-topo { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.detalhe-topo h3 { font-size: 1rem; }
+.detalhe-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.detalhe-linha { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--borda); }
+.detalhe-linha:first-child { border-top: 0; }
+.detalhe-quando { width: 64px; flex-shrink: 0; display: flex; flex-direction: column; }
+.detalhe-quando small { color: var(--gelo); font-size: .72rem; }
+.detalhe-quem { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.detalhe-quem b { overflow-wrap: anywhere; }
+.detalhe-quem small { font-size: .8rem; }
+.detalhe-valor { display: flex; flex-direction: column; align-items: flex-end; text-align: right; font-variant-numeric: tabular-nums; }
+.detalhe-valor small { font-size: .72rem; }
+.detalhe-total { border-top: 1px solid var(--borda); padding-top: 10px; text-align: right; }
+.tabela-simples { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.tabela-simples th, .tabela-simples td { padding: 8px 4px; border-top: 1px solid var(--borda); }
+.tabela-simples thead th { border-top: 0; color: var(--suave); font-size: .78rem; }
+.tabela-simples tbody th { text-align: left; font-weight: 600; }
+.tabela-simples td, .tabela-simples thead th:not(:first-child) { text-align: right; }
 .numero-rotulo { display: flex; align-items: center; gap: 6px; color: var(--suave); font-size: .85rem; font-weight: 600; }
 .tabelas { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
 .tabela h3 { font-size: 1rem; margin-bottom: 8px; }
@@ -565,7 +608,7 @@ p.item-agenda-linha { justify-content: flex-start; }
 }
 .busca:focus-within { border-color: var(--ciano); color: var(--ciano); }
 .busca input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 1rem; color: var(--texto); }
-.grade-clientes { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; align-items: start; }
+.grade-clientes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }
 .cliente { display: flex; flex-direction: column; gap: 8px; }
 .cliente-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .cliente-numeros div { background: var(--superficie-alta); border-radius: var(--raio-pequeno); padding: 8px; }
@@ -576,7 +619,15 @@ p.item-agenda-linha { justify-content: flex-start; }
 .servico-form h3 { display: flex; align-items: center; gap: 8px; color: var(--texto); }
 .servico-form h3 .icone { color: var(--ciano); }
 .servico-form.desativado { opacity: .8; border-style: dashed; }
-.dois-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dois-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.campo { min-width: 0; }
+.servico-cartao { display: flex; gap: 14px; align-items: flex-start; }
+.servico-cartao.desativado { opacity: .75; border-style: dashed; }
+.servico-cartao-textos { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.servico-cartao-textos h3 { font-size: 1.05rem; }
+.servico-cartao-numeros { display: flex; align-items: center; gap: 12px; }
+.servico-cartao-numeros b { font-size: 1.1rem; }
+.servico-cartao .link { align-self: flex-start; margin-top: 4px; }
 .marcar { display: flex; align-items: center; gap: 10px; font-weight: 600; cursor: pointer; }
 .marcar input { width: 20px; height: 20px; accent-color: var(--botao); }
 .servico-form-acoes { display: flex; gap: 8px; }

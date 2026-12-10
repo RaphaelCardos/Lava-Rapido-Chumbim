@@ -15,6 +15,7 @@ import {
   listarServicos,
   type Agendamento,
   type CupomAplicado,
+  type FormaPagamento,
   type DiaDisponivel,
   type Servico,
 } from '@/api'
@@ -31,6 +32,7 @@ import {
   placaValida,
   reais,
 } from '@/formatar'
+import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
 import { type Cores, espaco, raio, useCores, useEstilos } from '@/tema'
 
@@ -54,6 +56,7 @@ export default function Agendar() {
   const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
   const [recarregar, setRecarregar] = useState(0) // aumentar este número busca tudo de novo
   // Cupom de desconto
+  const [pagamento, setPagamento] = useState<FormaPagamento | null>(null) // pago no local
   const [cupomTexto, setCupomTexto] = useState('')
   const [cupom, setCupom] = useState<CupomAplicado | null>(null)
   const [cupomErro, setCupomErro] = useState('')
@@ -143,11 +146,11 @@ export default function Agendar() {
   }, [servico, dia, recarregar])
 
   async function confirmar() {
-    if (!servico || !horario || !placaValida(placa)) return
+    if (!servico || !horario || !pagamento || !placaValida(placa)) return
     setErro('')
     setEnviando(true)
     try {
-      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo }))
+      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento }))
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
       setErro((e as Error).message)
@@ -253,6 +256,28 @@ export default function Agendar() {
           )}
         </Secao>
 
+        {/* Forma de pagamento --------------------------------------------- */}
+        <Secao titulo="Forma de pagamento">
+          <Text style={estilos.suave}>O pagamento é feito no local, depois da lavagem.</Text>
+          <View style={estilos.pagamentos}>
+            {PAGAMENTOS.map((p) => {
+              const ativo = pagamento === p.valor
+              return (
+                <Pressable
+                  key={p.valor}
+                  onPress={() => setPagamento(p.valor)}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked: ativo }}
+                  style={({ pressed }) => [estilos.pagamento, ativo && estilos.pagamentoAtivo, pressed && { opacity: 0.85 }]}
+                >
+                  <Ionicons name={p.icone} size={24} color={ativo ? cores.branco : cores.ciano} />
+                  <Text style={[estilos.pagamentoTexto, ativo && { color: cores.branco }]}>{p.texto}</Text>
+                </Pressable>
+              )
+            })}
+          </View>
+        </Secao>
+
         {/* Cupom de desconto ---------------------------------------------- */}
         <Secao titulo="Cupom de desconto">
           {cupom ? (
@@ -318,11 +343,11 @@ export default function Agendar() {
           </View>
         </View>
         <Botao
-          texto={horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'}
+          texto={!horario ? 'Escolha um horário' : !pagamento ? 'Escolha como vai pagar' : `Confirmar às ${hora(horario)}`}
           icone="checkmark-circle-outline"
           onPress={confirmar}
           carregando={enviando}
-          desativado={!horario || !placaValida(placa)}
+          desativado={!horario || !pagamento || !placaValida(placa)}
         />
       </View>
     </KeyboardAvoidingView>
@@ -406,6 +431,7 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• ${a.servico.nome}\n` +
   `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
   `• Placa ${a.placa}\n` +
+  (a.pagamento_previsto ? `• Vou pagar com ${nomeDoPagamento(a.pagamento_previsto)}\n` : '') +
   (a.cupom_codigo ? `• Cupom ${a.cupom_codigo}: ${reais(a.preco_centavos)} (desconto de ${reais(a.desconto_centavos)})\n` : '') +
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
@@ -425,6 +451,7 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
         ] as [string, string][])
       : []),
     ['Valor a pagar', reais(a.preco_centavos)],
+    ...(a.pagamento_previsto ? ([['Pagamento', `${nomeDoPagamento(a.pagamento_previsto)}, no local`]] as [string, string][]) : []),
     ['Código', `#${String(a.id).padStart(4, '0')}`],
   ]
   return (
@@ -446,10 +473,37 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
       </View>
       {/* dismissTo fecha esta tela e volta para as abas já abertas, trocando de aba.
           (router.push/replace aqui empilharia uma segunda cópia das abas.) */}
+      {a.pagamento_previsto === 'pix' && <ChavePix />}
       <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
       <Botao texto="Ver meus horários" icone="calendar-outline" onPress={() => router.dismissTo('/agendamentos')} />
       <Botao texto="Voltar ao início" variante="contorno" onPress={() => router.dismissTo('/inicio')} />
     </ScrollView>
+  )
+}
+
+// Formas de pagamento (no local)
+const PAGAMENTOS: { valor: FormaPagamento; texto: string; icone: 'qr-code-outline' | 'cash-outline' | 'card-outline' }[] = [
+  { valor: 'pix', texto: 'Pix', icone: 'qr-code-outline' },
+  { valor: 'dinheiro', texto: 'Dinheiro', icone: 'cash-outline' },
+  { valor: 'cartao', texto: 'Cartão', icone: 'card-outline' },
+]
+const nomeDoPagamento = (f: FormaPagamento | null) => PAGAMENTOS.find((p) => p.valor === f)?.texto ?? ''
+
+/** Chave Pix da loja (PIX_CHAVE no config.py da API). Segure o dedo no texto para copiar. */
+function ChavePix() {
+  const estilos = useEstilos(criarEstilos)
+  const loja = useLoja()
+  if (!loja?.pix) return null
+  return (
+    <View style={estilos.chavePix}>
+      <Text style={estilos.suave}>Chave Pix da loja (segure para copiar)</Text>
+      <Text selectable style={estilos.chavePixTexto}>
+        {loja.pix}
+      </Text>
+      <Text style={[estilos.suave, { textAlign: 'center', fontSize: 12 }]}>
+        Pode pagar na hora ou adiantar o Pix e mostrar o comprovante.
+      </Text>
+    </View>
   )
 }
 
@@ -523,6 +577,30 @@ const criarEstilos = (cores: Cores) =>
     barraPreco: { fontWeight: '800', fontSize: 18, color: cores.ciano },
     barraPrecoAntigo: { fontSize: 12, color: cores.textoSuave, textDecorationLine: 'line-through' },
     cupomLinha: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+    pagamentos: { flexDirection: 'row', gap: 8 },
+    pagamento: {
+      flex: 1,
+      alignItems: 'center',
+      gap: 6,
+      paddingVertical: 14,
+      borderRadius: raio.medio,
+      borderWidth: 1.5,
+      borderColor: cores.borda,
+      backgroundColor: cores.superficie,
+    },
+    pagamentoAtivo: { backgroundColor: cores.botao, borderColor: cores.ciano },
+    pagamentoTexto: { fontWeight: '700', color: cores.texto },
+    chavePix: {
+      alignItems: 'center',
+      gap: 6,
+      padding: 16,
+      borderRadius: raio.medio,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: cores.ciano,
+      backgroundColor: cores.superficie,
+    },
+    chavePixTexto: { fontSize: 17, fontWeight: '800', color: cores.texto, textAlign: 'center' },
     cupomBotao: { marginTop: 26, width: 110 },
     cupomAplicado: {
       flexDirection: 'row',

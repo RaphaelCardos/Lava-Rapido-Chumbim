@@ -21,6 +21,7 @@ export function PainelServicos() {
   const [lista, setLista] = useState<ServicoAdmin[] | null>(null)
   const [erro, setErro] = useState('')
   const [criando, setCriando] = useState(false)
+  const [editando, setEditando] = useState<number | null>(null)
 
   const buscar = useCallback(
     () =>
@@ -66,19 +67,52 @@ export function PainelServicos() {
       )}
       {!lista && !erro && <Carregando texto="Buscando serviços…" />}
       <div className="grade-clientes">
-        {lista?.map((s) => (
-          <FormServico
-            key={s.id}
-            inicial={s}
-            titulo={s.nome}
-            onSalvar={async (dados) => {
-              const salvo = await admin.salvarServico(s.id, dados)
-              setLista((l) => l?.map((x) => (x.id === s.id ? salvo : x)) ?? null)
-            }}
-          />
-        ))}
+        {lista?.map((s) =>
+          editando === s.id ? (
+            <FormServico
+              key={s.id}
+              inicial={s}
+              titulo={s.nome}
+              onSalvar={async (dados) => {
+                const salvo = await admin.salvarServico(s.id, dados)
+                setLista((l) => l?.map((x) => (x.id === s.id ? salvo : x)) ?? null)
+                setEditando(null)
+              }}
+              onCancelar={() => setEditando(null)}
+            />
+          ) : (
+            <CartaoServico key={s.id} servico={s} onEditar={() => setEditando(s.id)} />
+          ),
+        )}
       </div>
     </section>
+  )
+}
+
+/** Resumo do serviço; o formulário só abre ao tocar em "Editar" (no celular fica bem mais organizado). */
+function CartaoServico({ servico: s, onEditar }: { servico: ServicoAdmin; onEditar: () => void }) {
+  return (
+    <article className={`cartao servico-cartao ${s.ativo ? '' : 'desativado'}`}>
+      <span className="servico-icone">
+        <Icone nome={s.icone} tamanho={24} />
+      </span>
+      <div className="servico-cartao-textos">
+        <div className="item-agenda-linha">
+          <h3>{s.nome}</h3>
+          {!s.ativo && <span className="selo selo-faltou">fora do ar</span>}
+        </div>
+        {s.descricao && <p className="suave">{s.descricao}</p>}
+        <p className="servico-cartao-numeros">
+          <b>{reais(s.preco_centavos)}</b>
+          <span className="suave">
+            <Icone nome="time-outline" tamanho={14} /> {s.duracao_minutos} min
+          </span>
+        </p>
+        <button type="button" className="link" onClick={onEditar}>
+          Editar
+        </button>
+      </div>
+    </article>
   )
 }
 
@@ -97,7 +131,6 @@ function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
   const [tentou, setTentou] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
-  const [salvo, setSalvo] = useState(false)
 
   const centavos = paraCentavos(preco)
   const minutos = Number(duracao)
@@ -110,13 +143,11 @@ function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
   async function salvar(e: FormEvent) {
     e.preventDefault()
     setTentou(true)
-    setSalvo(false)
     if (erros.nome || erros.preco || erros.duracao || centavos === null) return
     setSalvando(true)
     setErro('')
     try {
       await onSalvar({ nome: nome.trim(), preco_centavos: centavos, duracao_minutos: minutos, descricao: descricao.trim(), icone, ativo })
-      setSalvo(true)
     } catch (e) {
       setErro((e as Error).message)
     } finally {
@@ -170,11 +201,6 @@ function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
         <Botao tipo="submit" texto="Salvar" icone="save-outline" carregando={salvando} />
         {onCancelar && <Botao texto="Cancelar" variante="contorno" onClick={onCancelar} />}
       </div>
-      {salvo && (
-        <p className="salvo" role="status">
-          <Icone nome="checkmark" tamanho={16} /> Salvo{centavos !== null && ` · ${reais(centavos)}`}
-        </p>
-      )}
     </form>
   )
 }

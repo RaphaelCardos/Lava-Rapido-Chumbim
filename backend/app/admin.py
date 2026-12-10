@@ -32,12 +32,11 @@ from .config import telefones_admin
 from .db import get_db
 from .horarios import horarios_livres
 from .models import Agendamento, Cliente, Cupom, Servico
-from .schemas import Nome, Placa, ServicoOut, Telefone
+from .schemas import FormaPagamento, Nome, Placa, ServicoOut, Telefone
 
 rotas = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_logado)])
 
 Status = Literal["agendado", "concluido", "faltou"]
-FormaPagamento = Literal["dinheiro", "pix", "cartao"]
 
 
 # ---------------------------------------------------------------------------
@@ -58,6 +57,7 @@ class ItemAgenda(BaseModel):
     cupom_codigo: str | None
     status: Status
     forma_pagamento: FormaPagamento | None
+    pagamento_previsto: FormaPagamento | None  # o que o cliente escolheu ao agendar
     tem_conta: bool  # False = agendado pelo administrador (encaixe)
 
 
@@ -82,6 +82,7 @@ class EncaixeIn(BaseModel):
     cliente_telefone: Telefone
     placa: Placa
     cupom: str | None = Field(default=None, max_length=30)
+    pagamento: FormaPagamento | None = None
 
 
 @rotas.post("/agendamentos", response_model=ItemAgenda, status_code=201)
@@ -107,6 +108,7 @@ def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
         preco_centavos=servico.preco_centavos - desconto,
         desconto_centavos=desconto,
         cupom_codigo=cupom.codigo if cupom else None,
+        pagamento_previsto=dados.pagamento,
     )
     db.add(agendamento)
     db.commit()

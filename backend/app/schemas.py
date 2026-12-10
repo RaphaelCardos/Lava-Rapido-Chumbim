@@ -2,7 +2,7 @@
 
 import re
 from datetime import date, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
@@ -26,6 +26,7 @@ def _placa(valor: str) -> str:
     return placa
 
 
+FormaPagamento = Literal["pix", "dinheiro", "cartao"]
 Telefone = Annotated[str, AfterValidator(_telefone)]
 Placa = Annotated[str, AfterValidator(_placa)]
 Nome = Annotated[str, StringConstraints(strip_whitespace=True, min_length=2, max_length=100)]
@@ -40,6 +41,7 @@ class LojaOut(BaseModel):
     funcionamento: str  # ex.: "Segunda a sábado, das 8h às 18h"
     pagamento: str
     whatsapp: str  # só números, ex.: "5511987654321" ("" = sem WhatsApp)
+    pix: str  # chave Pix da loja ("" = não mostra)
 
 
 class ServicoOut(BaseModel):
@@ -111,6 +113,7 @@ class AgendamentoIn(BaseModel):
     cliente_telefone: Telefone | None = None
     placa: Placa | None = None
     cupom: str | None = Field(default=None, max_length=30)  # código do cupom de desconto (opcional)
+    pagamento: FormaPagamento | None = None  # como vai pagar no local (o app e o site pedem)
 
 
 class AgendamentoOut(BaseModel):
@@ -125,6 +128,7 @@ class AgendamentoOut(BaseModel):
     preco_centavos: int  # valor a pagar (já com o desconto do cupom)
     desconto_centavos: int
     cupom_codigo: str | None
+    pagamento_previsto: FormaPagamento | None
 
 
 class CupomAplicado(BaseModel):

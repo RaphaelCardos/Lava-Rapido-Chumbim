@@ -3,14 +3,7 @@
 // O botão "Encaixe" agenda para quem ligou ou chegou sem marcar.
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
-import {
-  admin,
-  listarHorarios,
-  listarServicos,
-  type FormaPagamento,
-  type ItemAgenda,
-  type Servico,
-} from '../../api'
+import { admin, listarHorarios, listarServicos, type ItemAgenda, type Servico } from '../../api'
 import { Botao, Campo, Carregando, MensagemErro } from '../../componentes'
 import {
   dataPorExtenso,
@@ -28,9 +21,7 @@ import {
   telefoneValido,
 } from '../../formatar'
 import { Icone } from '../../icones'
-import { PAGAMENTOS, whatsDoCliente } from './comum'
-
-const nomeDoPagamento = (f: FormaPagamento | null) => PAGAMENTOS.find((p) => p.valor === f)?.texto ?? ''
+import { PAGAMENTOS, nomeDoPagamento, whatsDoCliente } from './comum'
 
 export function PainelAgenda() {
   const [hoje] = useState(() => isoDoDia(new Date()))
@@ -161,7 +152,11 @@ export function PainelAgenda() {
   )
 }
 
-function ItemDaAgenda({ item: i, onMudou, onSumiu }: {
+function ItemDaAgenda({
+  item: i,
+  onMudou,
+  onSumiu,
+}: {
   item: ItemAgenda
   onMudou: (i: ItemAgenda) => void
   onSumiu: () => void
@@ -216,11 +211,21 @@ function ItemDaAgenda({ item: i, onMudou, onSumiu }: {
         </p>
         <p className="item-agenda-linha">
           <span className="placa">{i.placa}</span>
-          <a className="whats-cliente" href={whatsDoCliente(i.cliente_telefone, lembrete)} target="_blank" rel="noopener noreferrer">
+          <a
+            className="whats-cliente"
+            href={whatsDoCliente(i.cliente_telefone, lembrete)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
             <Icone nome="logo-whatsapp" tamanho={16} />
             {mascaraTelefone(i.cliente_telefone)}
           </a>
         </p>
+        {i.pagamento_previsto && i.status === 'agendado' && (
+          <p className="suave pequeno">
+            Vai pagar com <b className="texto">{nomeDoPagamento(i.pagamento_previsto)}</b>
+          </p>
+        )}
 
         <div className="item-agenda-acoes">
           {i.status === 'agendado' && !escolhendoPagamento && (
@@ -228,7 +233,12 @@ function ItemDaAgenda({ item: i, onMudou, onSumiu }: {
               <button type="button" className="acao acao-ok" disabled={ocupado} onClick={() => setEscolhendoPagamento(true)}>
                 <Icone nome="checkmark-circle-outline" tamanho={16} /> Concluído
               </button>
-              <button type="button" className="acao" disabled={ocupado} onClick={() => fazer(() => admin.mudarStatus(i.id, 'faltou'))}>
+              <button
+                type="button"
+                className="acao"
+                disabled={ocupado}
+                onClick={() => fazer(() => admin.mudarStatus(i.id, 'faltou'))}
+              >
                 <Icone nome="person-remove-outline" tamanho={16} /> Faltou
               </button>
               <button type="button" className="acao acao-perigo" disabled={ocupado} onClick={cancelar}>
@@ -239,24 +249,32 @@ function ItemDaAgenda({ item: i, onMudou, onSumiu }: {
           {escolhendoPagamento && (
             <>
               <span className="suave">Pagou com:</span>
-              {PAGAMENTOS.map((p) => (
-                <button
-                  key={p.valor}
-                  type="button"
-                  className="acao acao-ok"
-                  disabled={ocupado}
-                  onClick={() => fazer(() => admin.mudarStatus(i.id, 'concluido', p.valor))}
-                >
-                  {p.texto}
-                </button>
-              ))}
+              {/* O que o cliente escolheu ao agendar vem primeiro e em destaque. */}
+              {[...PAGAMENTOS]
+                .sort((x, y) => Number(y.valor === i.pagamento_previsto) - Number(x.valor === i.pagamento_previsto))
+                .map((p) => (
+                  <button
+                    key={p.valor}
+                    type="button"
+                    className={`acao acao-ok ${p.valor === i.pagamento_previsto ? 'acao-sugerida' : ''}`}
+                    disabled={ocupado}
+                    onClick={() => fazer(() => admin.mudarStatus(i.id, 'concluido', p.valor))}
+                  >
+                    {p.texto}
+                  </button>
+                ))}
               <button type="button" className="link" onClick={() => setEscolhendoPagamento(false)}>
                 Voltar
               </button>
             </>
           )}
           {i.status !== 'agendado' && (
-            <button type="button" className="acao" disabled={ocupado} onClick={() => fazer(() => admin.mudarStatus(i.id, 'agendado'))}>
+            <button
+              type="button"
+              className="acao"
+              disabled={ocupado}
+              onClick={() => fazer(() => admin.mudarStatus(i.id, 'agendado'))}
+            >
               <Icone nome="arrow-undo-outline" tamanho={16} /> Desfazer
             </button>
           )}

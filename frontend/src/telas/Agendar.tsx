@@ -11,6 +11,7 @@ import {
   type Agendamento,
   type CupomAplicado,
   type DiaDisponivel,
+  type FormaPagamento,
   type Servico,
 } from '../api'
 import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao } from '../componentes'
@@ -30,11 +31,14 @@ import {
   telefoneValido,
 } from '../formatar'
 import { Icone } from '../icones'
+import { useLoja } from '../loja'
+import { PAGAMENTOS, nomeDoPagamento } from '../pagamento'
 import { navegar } from '../rotas'
 import { useSessao } from '../sessao'
 
 // Visitante (sem conta): o site lembra nome, telefone e placa para a próxima vez.
 const CHAVE_VISITANTE = 'lavajato.visitante'
+const CHAVE_PAGAMENTO = 'lavajato.pagamento'
 function lerVisitante() {
   try {
     return { nome: '', telefone: '', ...JSON.parse(localStorage.getItem(CHAVE_VISITANTE) ?? '{}') } as {
@@ -64,6 +68,10 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const [erro, setErro] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
   const [recarregar, setRecarregar] = useState(0) // aumentar este número busca tudo de novo
+  // Forma de pagamento (no local). O site lembra a última escolha.
+  const [pagamento, setPagamento] = useState<FormaPagamento | null>(
+    () => (localStorage.getItem(CHAVE_PAGAMENTO) as FormaPagamento | null) || null,
+  )
   // Cupom de desconto
   const [cupomTexto, setCupomTexto] = useState('')
   const [cupom, setCupom] = useState<CupomAplicado | null>(null)
@@ -159,14 +167,15 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
 
   async function confirmar() {
     setTentou(true)
-    if (!servico || !horario || !placaValida(placa) || !visitanteOk) return
+    if (!servico || !horario || !pagamento || !placaValida(placa) || !visitanteOk) return
     setErro('')
     setEnviando(true)
     try {
       const pedido = visitante
         ? { cliente_nome: visitante.nome.trim(), cliente_telefone: visitante.telefone }
         : {}
-      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, ...pedido })
+      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento, ...pedido })
+      localStorage.setItem(CHAVE_PAGAMENTO, pagamento)
       if (visitante) localStorage.setItem(CHAVE_VISITANTE, JSON.stringify({ ...visitante, placa }))
       setConfirmado(feito)
       window.scrollTo(0, 0)
@@ -184,8 +193,12 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const tarde = horarios?.filter((h) => hora(h) >= '12:00' && hora(h) < '18:00') ?? []
   const noite = horarios?.filter((h) => hora(h) >= '18:00') ?? []
   // Visitante: o botão fica ativo com o horário escolhido; se faltar algum dado, aparece o erro no campo.
-  const podeConfirmar = !!horario && (visitante ? true : placaValida(placa))
-  const textoBotao = horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'
+  const podeConfirmar = !!horario && !!pagamento && (visitante ? true : placaValida(placa))
+  const textoBotao = !horario
+    ? 'Escolha um horário'
+    : !pagamento
+      ? 'Escolha como vai pagar'
+      : `Confirmar às ${hora(horario)}`
   const total = cupom ? cupom.preco_final_centavos : servico?.preco_centavos
 
   return (
@@ -322,6 +335,25 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
           </Secao>
         )}
 
+        <Secao titulo="Forma de pagamento">
+          <p className="suave">O pagamento é feito no local, depois da lavagem.</p>
+          <div className="opcoes-pagamento" role="radiogroup" aria-label="Forma de pagamento">
+            {PAGAMENTOS.map((p) => (
+              <button
+                key={p.valor}
+                type="button"
+                role="radio"
+                aria-checked={pagamento === p.valor}
+                className={`opcao-pagamento ${pagamento === p.valor ? 'ativo' : ''}`}
+                onClick={() => setPagamento(p.valor)}
+              >
+                <Icone nome={p.icone} tamanho={24} />
+                {p.texto}
+              </button>
+            ))}
+          </div>
+        </Secao>
+
         <Secao titulo="Cupom de desconto">
           {cupom ? (
             <div className="cupom-aplicado">
@@ -373,6 +405,8 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
           <dd>{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : '—'}</dd>
           <dt>Placa</dt>
           <dd>{placa || '—'}</dd>
+          <dt>Pagamento</dt>
+          <dd>{pagamento ? nomeDoPagamento(pagamento) : '—'}</dd>
           {cupom && servico && (
             <>
               <dt>Preço</dt>
@@ -459,6 +493,7 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• ${a.servico.nome}\n` +
   `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
   `• Placa ${a.placa}\n` +
+  (a.pagamento_previsto ? `• Vou pagar com ${nomeDoPagamento(a.pagamento_previsto)}\n` : '') +
   (a.cupom_codigo ? `• Cupom ${a.cupom_codigo}: ${reais(a.preco_centavos)} (desconto de ${reais(a.desconto_centavos)})\n` : '') +
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
@@ -476,6 +511,7 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
         ] as [string, string][])
       : []),
     ['Valor a pagar', reais(a.preco_centavos)],
+    ...(a.pagamento_previsto ? ([['Pagamento', `${nomeDoPagamento(a.pagamento_previsto)}, no local`]] as [string, string][]) : []),
     ['Código', `#${String(a.id).padStart(4, '0')}`],
   ]
   return (
@@ -493,6 +529,7 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
           </div>
         ))}
       </dl>
+      {a.pagamento_previsto === 'pix' && <ChavePix />}
       <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
       {visitante ? (
         <>
@@ -512,3 +549,29 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
     </main>
   )
 }
+
+/** Chave Pix da loja para copiar (só aparece se estiver em PIX_CHAVE no config.py). */
+function ChavePix() {
+  const loja = useLoja()
+  const [copiado, setCopiado] = useState(false)
+  if (!loja?.pix) return null
+  async function copiar() {
+    try {
+      await navigator.clipboard.writeText(loja!.pix)
+      setCopiado(true)
+    } catch {
+      window.prompt('Copie a chave Pix:', loja!.pix)
+    }
+  }
+  return (
+    <div className="chave-pix">
+      <span className="suave">Chave Pix da loja</span>
+      <b>{loja.pix}</b>
+      <button type="button" className="acao" onClick={copiar}>
+        <Icone nome="copy-outline" tamanho={16} /> {copiado ? 'Copiada!' : 'Copiar chave'}
+      </button>
+      <small className="suave">Pode pagar na hora ou adiantar o Pix e mostrar o comprovante.</small>
+    </div>
+  )
+}
+

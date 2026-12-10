@@ -15,6 +15,7 @@ export interface Loja {
   funcionamento: string
   pagamento: string
   whatsapp: string // só números, ex.: "5511987654321" ("" = loja sem WhatsApp)
+  pix: string // chave Pix da loja ("" = não mostra)
 }
 
 export interface Servico {
@@ -55,6 +56,7 @@ export interface Agendamento {
   preco_centavos: number // valor a pagar (já com o desconto do cupom)
   desconto_centavos: number
   cupom_codigo: string | null
+  pagamento_previsto: FormaPagamento | null // como o cliente disse que vai pagar
 }
 
 export interface CupomAplicado {
@@ -149,6 +151,7 @@ export const agendar = (dados: {
   cliente_nome?: string
   cliente_telefone?: string
   cupom?: string
+  pagamento?: FormaPagamento
 }) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
 /** Confere o cupom antes de agendar (a API confere de novo na hora de agendar). */

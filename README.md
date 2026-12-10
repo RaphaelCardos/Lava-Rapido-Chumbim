@@ -115,6 +115,13 @@ horário e informa só nome, telefone e placa (o site lembra esses dados na pró
 Se depois ela criar uma conta com o mesmo telefone, os agendamentos feitos sem cadastro aparecem
 na conta. O administrador vê esses agendamentos na Agenda do Painel com a marca "sem conta".
 
+### Forma de pagamento
+
+Ao agendar (site e app), o cliente escolhe como vai pagar no local: Pix, dinheiro ou cartão.
+O Painel mostra "Vai pagar com ..." na Agenda, e essa opção vem primeiro ao marcar *Concluído*.
+Para mostrar a chave Pix da loja depois de agendar (para quem escolheu Pix), preencha `PIX_CHAVE`
+no `backend/app/config.py`.
+
 ### Cupom de desconto
 
 No Painel, aba **Cupons**, o dono cria um código (ex.: `BEMVINDO10`) com desconto em % ou em R$,

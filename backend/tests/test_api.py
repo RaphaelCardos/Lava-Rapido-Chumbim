@@ -283,3 +283,21 @@ def test_cupom_invalido_vencido_esgotado(client, monkeypatch):
     assert conferir("VELHO").status_code == 422
     # Desconto em reais nunca passa do preço; porcentagem acima de 100 é recusada
     assert criar_cupom(client, adm, codigo="TUDO", valor=150).status_code == 422
+
+
+def test_cliente_escolhe_pagamento(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    r = client.post("/api/agendamentos", json={
+        "servico_id": 1, "inicio": f"{SABADO}T09:00:00", "pagamento": "pix",
+        "cliente_nome": "João", "cliente_telefone": "11988887777", "placa": "ABC1D23",
+    })
+    assert r.status_code == 201 and r.json()["pagamento_previsto"] == "pix"
+    agenda = client.get("/api/admin/agenda", params={"inicio": SABADO, "dias": 1}, headers=adm).json()
+    assert agenda[0]["pagamento_previsto"] == "pix"
+    ruim = client.post("/api/agendamentos", json={
+        "servico_id": 1, "inicio": f"{SABADO}T10:00:00", "pagamento": "cheque",
+        "cliente_nome": "João", "cliente_telefone": "11988887777", "placa": "ABC1D23",
+    })
+    assert ruim.status_code == 422
+    assert "pix" in client.get("/api/loja").json()
+

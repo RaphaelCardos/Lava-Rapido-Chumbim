@@ -68,6 +68,8 @@ class Agendamento(Base):
     # "agendado" -> o administrador marca "concluido" (com a forma de pagamento) ou "faltou".
     status: Mapped[str] = mapped_column(String(20), default="agendado")
     forma_pagamento: Mapped[str | None] = mapped_column(String(20))  # dinheiro, pix ou cartao
+    # Como o cliente disse que vai pagar (pix, dinheiro ou cartao). O que valeu mesmo fica em forma_pagamento.
+    pagamento_previsto: Mapped[str | None] = mapped_column(String(20))
     # Cupom usado (se houver). preco_centavos acima já é o valor com o desconto.
     cupom_codigo: Mapped[str | None] = mapped_column(String(30), index=True)
     desconto_centavos: Mapped[int] = mapped_column(default=0)

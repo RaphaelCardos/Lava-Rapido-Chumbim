@@ -107,6 +107,7 @@ def dados_da_loja():
         funcionamento=texto_funcionamento(),
         pagamento=config.FORMAS_DE_PAGAMENTO,
         whatsapp="".join(c for c in config.WHATSAPP if c.isdigit()),
+        pix=config.PIX_CHAVE.strip(),
     )
 
 
@@ -267,6 +268,7 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         preco_centavos=servico.preco_centavos - desconto,
         desconto_centavos=desconto,
         cupom_codigo=cupom.codigo if cupom else None,
+        pagamento_previsto=dados.pagamento,
     )
     db.add(agendamento)
     db.commit()

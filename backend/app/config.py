@@ -38,6 +38,9 @@ FORMAS_DE_PAGAMENTO = "Dinheiro, Pix ou cartão, no local"
 # WhatsApp da loja: só números, com 55 (Brasil) + DDD + número. Ex.: "5511987654321".
 # Vazio = o botão de WhatsApp some do app e do site.
 WHATSAPP = "5528999816819"
+# Chave Pix da loja (telefone, e-mail, CPF/CNPJ ou chave aleatória). Quem escolher "Pix" ao agendar
+# vê a chave para copiar. Vazio = não mostra (o cliente paga no local do mesmo jeito).
+PIX_CHAVE = ""
 
 # Fuso da loja. O servidor do Render usa o horário de Londres (UTC); sem isso,
 # às 18h daqui ele acharia que já são 21h e esconderia os horários da noite.
