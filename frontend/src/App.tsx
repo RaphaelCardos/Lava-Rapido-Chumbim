@@ -2,7 +2,7 @@
 // meus horários e perfil. É o mesmo fluxo do app de celular (pasta mobile/).
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
-import { BotaoTema } from './componentes'
+import { BotaoTema, Rodape } from './componentes'
 import { Icone } from './icones'
 import { navegar, useRota } from './rotas'
 import { useSessao } from './sessao'
@@ -60,6 +60,7 @@ export default function App() {
             </div>
           </header>
           <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />
+          <Rodape />
         </div>
       )
     if (rota.caminho !== '/entrar' && rota.caminho !== '/cadastro') return <Redirecionar para="/entrar" />
@@ -101,6 +102,7 @@ export default function App() {
       </header>
 
       {tela()}
+      <Rodape />
 
       {/* No celular: abas fixas embaixo, como no app */}
       <nav className="abas" aria-label="Abas">

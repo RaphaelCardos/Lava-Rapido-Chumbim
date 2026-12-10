@@ -8,6 +8,18 @@ import { Icone } from './icones'
 import { useLoja } from './loja'
 import { escolherTema, useTema, type PreferenciaTema } from './tema'
 
+// Ano de agora (calculado quando o site abre).
+const ANO = new Date().getFullYear()
+
+/** Direitos autorais no pé de todas as telas. O ano muda sozinho. */
+export function Rodape() {
+  return (
+    <footer className="rodape">
+      © {ANO} Raphael Cardoso. Todos os direitos reservados.
+    </footer>
+  )
+}
+
 export function Logo({ largura = 420 }: { largura?: number }) {
   return (
     <img

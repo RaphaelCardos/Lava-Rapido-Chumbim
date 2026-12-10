@@ -1,7 +1,7 @@
 // Login (telefone + senha) e Criar conta, numa tela só com duas "abas".
 import { useState, type FormEvent } from 'react'
 
-import { Botao, BotaoTema, BotaoWhatsApp, Campo, Logo, MensagemErro } from '../componentes'
+import { Botao, BotaoTema, BotaoWhatsApp, Campo, Logo, MensagemErro, Rodape } from '../componentes'
 import { AVISO_SERVIDOR_ACORDANDO, useDemorando } from '../demora'
 import {
   limparPlaca,
@@ -134,6 +134,7 @@ export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
         </div>
         <Botao texto="Agendar sem cadastro" icone="calendar-outline" variante="contorno" onClick={() => navegar('/agendar')} />
         <BotaoWhatsApp discreto texto="Dúvidas? Fale com a gente no WhatsApp" mensagem="Olá! Tenho uma dúvida sobre o lava jato." />
+        <Rodape />
       </div>
     </main>
   )
