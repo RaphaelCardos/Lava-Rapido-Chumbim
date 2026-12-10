@@ -110,6 +110,7 @@ class AgendamentoIn(BaseModel):
     cliente_nome: Nome | None = None
     cliente_telefone: Telefone | None = None
     placa: Placa | None = None
+    cupom: str | None = Field(default=None, max_length=30)  # código do cupom de desconto (opcional)
 
 
 class AgendamentoOut(BaseModel):
@@ -121,3 +122,16 @@ class AgendamentoOut(BaseModel):
     placa: str
     inicio: datetime
     fim: datetime
+    preco_centavos: int  # valor a pagar (já com o desconto do cupom)
+    desconto_centavos: int
+    cupom_codigo: str | None
+
+
+class CupomAplicado(BaseModel):
+    """Resposta de "esse cupom vale?" (antes de agendar)."""
+
+    codigo: str
+    descricao: str  # ex.: "10% de desconto"
+    desconto_centavos: int
+    preco_final_centavos: int
+

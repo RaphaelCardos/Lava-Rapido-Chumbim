@@ -34,6 +34,8 @@ export const escuro = {
   placaFundo: '#c5cdd3',
   placaTexto: '#000000',
   erroFundo: '#2a1210',
+  ok: '#34d17a', // desconto / cupom aplicado
+  okFundo: '#0e2a1b',
 }
 
 export type Cores = typeof escuro
@@ -56,6 +58,8 @@ export const claro: Cores = {
   placaFundo: '#0c1013',
   placaTexto: '#ffffff',
   erroFundo: '#fdecea',
+  ok: '#1b7a43',
+  okFundo: '#e3f5ea',
 }
 
 export const raio = { pequeno: 10, medio: 16, grande: 24 }

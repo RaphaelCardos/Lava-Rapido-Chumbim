@@ -12,6 +12,9 @@ Todas as rotas começam com /api/admin e só funcionam para quem está em telefo
   GET    /api/admin/servicos                          -> todos os serviços (até os desativados)
   POST   /api/admin/servicos                          -> serviço novo
   PUT    /api/admin/servicos/{id}                     -> muda preço, duração, descrição ou desativa
+  GET    /api/admin/cupons                            -> cupons de desconto, com quantas vezes foram usados
+  POST   /api/admin/cupons                            -> cupom novo
+  PUT    /api/admin/cupons/{id}                       -> muda ou desativa um cupom
 """
 
 from collections import defaultdict
@@ -23,12 +26,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import horarios
+from . import cupons, horarios
 from .auth import admin_logado
 from .config import telefones_admin
 from .db import get_db
 from .horarios import horarios_livres
-from .models import Agendamento, Cliente, Servico
+from .models import Agendamento, Cliente, Cupom, Servico
 from .schemas import Nome, Placa, ServicoOut, Telefone
 
 rotas = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_logado)])
@@ -50,7 +53,9 @@ class ItemAgenda(BaseModel):
     placa: str
     inicio: datetime
     fim: datetime
-    preco_centavos: int
+    preco_centavos: int  # já com o desconto do cupom
+    desconto_centavos: int
+    cupom_codigo: str | None
     status: Status
     forma_pagamento: FormaPagamento | None
     tem_conta: bool  # False = agendado pelo administrador (encaixe)
@@ -76,6 +81,7 @@ class EncaixeIn(BaseModel):
     cliente_nome: Nome
     cliente_telefone: Telefone
     placa: Placa
+    cupom: str | None = Field(default=None, max_length=30)
 
 
 @rotas.post("/agendamentos", response_model=ItemAgenda, status_code=201)
@@ -86,6 +92,8 @@ def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
     inicio = dados.inicio.replace(tzinfo=None, second=0, microsecond=0)
     if inicio not in horarios_livres(db, inicio.date(), servico):
         raise HTTPException(status_code=409, detail="Esse horário não está livre")
+    cupom = cupons.validar(db, dados.cupom, dados.cliente_telefone) if dados.cupom else None
+    desconto = cupons.calcular_desconto(cupom, servico.preco_centavos) if cupom else 0
     # Se o telefone já tem conta, liga o agendamento a ela (aparece no app do cliente).
     cliente = db.scalar(select(Cliente).where(Cliente.telefone == dados.cliente_telefone))
     agendamento = Agendamento(
@@ -96,7 +104,9 @@ def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
         placa=dados.placa,
         inicio=inicio,
         fim=inicio + timedelta(minutes=servico.duracao_minutos),
-        preco_centavos=servico.preco_centavos,
+        preco_centavos=servico.preco_centavos - desconto,
+        desconto_centavos=desconto,
+        cupom_codigo=cupom.codigo if cupom else None,
     )
     db.add(agendamento)
     db.commit()
@@ -150,9 +160,11 @@ class Financeiro(BaseModel):
     faltas: int
     perdido_centavos: int         # quanto as faltas deixaram de render
     sem_baixa: int                # já passaram e ninguém marcou "concluído" nem "faltou"
+    descontos_centavos: int       # quanto os cupons descontaram nos concluídos
     por_servico: list[Linha]
     por_pagamento: list[Linha]
     por_dia: list[Linha]          # nome = "AAAA-MM-DD", só dias com movimento
+    por_cupom: list[Linha]        # total = quanto cada cupom descontou
 
 
 NOMES_PAGAMENTO = {"dinheiro": "Dinheiro", "pix": "Pix", "cartao": "Cartão"}
@@ -181,7 +193,10 @@ def financeiro(inicio: date, fim: date, db: Session = Depends(get_db)):
     recebido = sum(a.preco_centavos for a in concluidos)
 
     por_servico, por_pagamento, por_dia = defaultdict(list), defaultdict(list), defaultdict(list)
+    por_cupom = defaultdict(list)
     for a in concluidos:
+        if a.cupom_codigo:
+            por_cupom[a.cupom_codigo].append(a.desconto_centavos)
         por_servico[a.servico.nome].append(a.preco_centavos)
         por_pagamento[NOMES_PAGAMENTO.get(a.forma_pagamento or "", "Não informado")].append(a.preco_centavos)
         por_dia[a.inicio.date().isoformat()].append(a.preco_centavos)
@@ -194,9 +209,11 @@ def financeiro(inicio: date, fim: date, db: Session = Depends(get_db)):
         faltas=len(faltas),
         perdido_centavos=sum(a.preco_centavos for a in faltas),
         sem_baixa=sum(1 for a in agendados if a.inicio < agora),
+        descontos_centavos=sum(a.desconto_centavos for a in concluidos),
         por_servico=_linhas(por_servico),
         por_pagamento=_linhas(por_pagamento),
         por_dia=sorted(_linhas(por_dia), key=lambda linha: linha.nome),
+        por_cupom=_linhas(por_cupom),
     )
 
 
@@ -285,3 +302,72 @@ def atualizar_servico(servico_id: int, dados: ServicoIn, db: Session = Depends(g
         setattr(servico, campo, valor)
     db.commit()
     return servico
+
+
+# ---------------------------------------------------------------------------
+# Cupons de desconto (regras em cupons.py)
+# ---------------------------------------------------------------------------
+class CupomIn(BaseModel):
+    codigo: str = Field(min_length=3, max_length=30)
+    tipo: Literal["porcentagem", "valor"]
+    valor: int = Field(gt=0)  # porcentagem: 1 a 100. valor: em centavos
+    validade: date | None = None
+    limite_usos: int | None = Field(default=None, gt=0)
+    uma_vez_por_cliente: bool = True
+    ativo: bool = True
+
+
+class CupomAdmin(CupomIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    descricao: str
+    usos: int
+
+
+def _cupom_admin(db: Session, c: Cupom) -> CupomAdmin:
+    return CupomAdmin.model_validate({
+        **{campo: getattr(c, campo) for campo in CupomIn.model_fields},
+        "id": c.id, "descricao": cupons.descricao(c), "usos": cupons.usos(db, c.codigo),
+    })
+
+
+def _conferir_cupom(dados: CupomIn, db: Session, cupom_id: int | None = None) -> CupomIn:
+    codigo = cupons.limpar_codigo(dados.codigo)
+    if len(codigo) < 3:
+        raise HTTPException(status_code=422, detail="O código precisa de pelo menos 3 letras ou números.")
+    if dados.tipo == "porcentagem" and dados.valor > 100:
+        raise HTTPException(status_code=422, detail="A porcentagem vai de 1 a 100.")
+    outro = db.scalar(select(Cupom.id).where(Cupom.codigo == codigo))
+    if outro is not None and outro != cupom_id:
+        raise HTTPException(status_code=409, detail="Já existe um cupom com esse código.")
+    return dados.model_copy(update={"codigo": codigo})
+
+
+@rotas.get("/cupons", response_model=list[CupomAdmin])
+def listar_cupons(db: Session = Depends(get_db)):
+    lista = db.scalars(select(Cupom).order_by(Cupom.ativo.desc(), Cupom.criado_em.desc()))
+    return [_cupom_admin(db, c) for c in lista]
+
+
+@rotas.post("/cupons", response_model=CupomAdmin, status_code=201)
+def criar_cupom(dados: CupomIn, db: Session = Depends(get_db)):
+    cupom = Cupom(**_conferir_cupom(dados, db).model_dump())
+    db.add(cupom)
+    db.commit()
+    return _cupom_admin(db, cupom)
+
+
+@rotas.put("/cupons/{cupom_id}", response_model=CupomAdmin)
+def atualizar_cupom(cupom_id: int, dados: CupomIn, db: Session = Depends(get_db)):
+    cupom = db.get(Cupom, cupom_id)
+    if cupom is None:
+        raise HTTPException(status_code=404, detail="Cupom não encontrado")
+    novo = _conferir_cupom(dados, db, cupom_id)
+    if novo.codigo != cupom.codigo and cupons.usos(db, cupom.codigo):
+        raise HTTPException(status_code=409, detail="Esse cupom já foi usado: o código não pode mudar. Crie outro.")
+    for campo, valor in novo.model_dump().items():
+        setattr(cupom, campo, valor)
+    db.commit()
+    return _cupom_admin(db, cupom)
+

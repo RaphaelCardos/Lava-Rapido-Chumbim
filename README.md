@@ -115,6 +115,14 @@ horário e informa só nome, telefone e placa (o site lembra esses dados na pró
 Se depois ela criar uma conta com o mesmo telefone, os agendamentos feitos sem cadastro aparecem
 na conta. O administrador vê esses agendamentos na Agenda do Painel com a marca "sem conta".
 
+### Cupom de desconto
+
+No Painel, aba **Cupons**, o dono cria um código (ex.: `BEMVINDO10`) com desconto em % ou em R$,
+validade, limite de usos e "uma vez por cliente" (conferido pelo telefone). O cliente digita o código
+ao agendar (site ou app) e o valor a pagar já sai com desconto. Cada agendamento guarda o cupom e o
+desconto: a Agenda mostra o valor com desconto e o Financeiro soma os descontos por cupom.
+Regras em `backend/app/cupons.py`.
+
 ### Painel do administrador (site)
 
 Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê a aba **Painel**:

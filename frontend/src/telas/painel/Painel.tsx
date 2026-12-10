@@ -1,10 +1,11 @@
 // Painel do administrador: só aparece para quem está na lista de administradores (backend/app/config.py).
-// Quatro partes, escolhidas pelas abas do topo: #/painel?aba=agenda|financeiro|clientes|servicos
+// Cinco partes, escolhidas pelas abas do topo: #/painel?aba=agenda|financeiro|clientes|servicos|cupons
 import { Icone } from '../../icones'
 import { navegar } from '../../rotas'
 import { PainelAgenda } from './Agenda'
 import { PainelClientes } from './Clientes'
 import { PainelFinanceiro } from './Financeiro'
+import { PainelCupons } from './Cupons'
 import { PainelServicos } from './Servicos'
 
 const ABAS = [
@@ -12,6 +13,7 @@ const ABAS = [
   { id: 'financeiro', texto: 'Financeiro', icone: 'stats-chart-outline' },
   { id: 'clientes', texto: 'Clientes', icone: 'people-outline' },
   { id: 'servicos', texto: 'Serviços', icone: 'construct-outline' },
+  { id: 'cupons', texto: 'Cupons', icone: 'pricetags-outline' },
 ] as const
 
 type Aba = (typeof ABAS)[number]['id']
@@ -41,6 +43,7 @@ export function Painel({ aba }: { aba: string | null }) {
       {atual === 'financeiro' && <PainelFinanceiro />}
       {atual === 'clientes' && <PainelClientes />}
       {atual === 'servicos' && <PainelServicos />}
+      {atual === 'cupons' && <PainelCupons />}
     </main>
   )
 }

@@ -222,3 +222,64 @@ def test_visitante_agenda_e_depois_cria_conta(client):
     agendar(client, 1, f"{SABADO}T10:00:00")
     assert len(client.get("/api/me/agendamentos", headers=cabecalho(token)).json()) == 2
 
+
+
+# ---------------------------------------------------------------------------
+# Cupons de desconto
+# ---------------------------------------------------------------------------
+def criar_cupom(client, adm, **extra):
+    dados = {"codigo": " bem-vindo 10 ", "tipo": "porcentagem", "valor": 10, **extra}
+    return client.post("/api/admin/cupons", json=dados, headers=adm)
+
+
+def test_cupom_de_porcentagem(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    criado = criar_cupom(client, adm)
+    assert criado.status_code == 201 and criado.json()["codigo"] == "BEMVINDO10"
+    assert criar_cupom(client, adm).status_code == 409                       # mesmo código
+
+    # Conferir antes de agendar: 10% de R$ 70 = R$ 7
+    r = client.get("/api/cupons/bemvindo10", params={"servico_id": 2}).json()
+    assert (r["desconto_centavos"], r["preco_final_centavos"], r["descricao"]) == (700, 6300, "10% de desconto")
+
+    ag = client.post("/api/agendamentos", json={
+        "servico_id": 2, "inicio": f"{SABADO}T09:00:00", "cupom": "BemVindo10",
+        "cliente_nome": "João", "cliente_telefone": "11988887777", "placa": "ABC1D23",
+    }).json()
+    assert (ag["preco_centavos"], ag["desconto_centavos"], ag["cupom_codigo"]) == (6300, 700, "BEMVINDO10")
+
+    # Uma vez por cliente: o mesmo telefone não usa de novo
+    de_novo = client.post("/api/agendamentos", json={
+        "servico_id": 1, "inicio": f"{SABADO}T10:00:00", "cupom": "BEMVINDO10",
+        "cliente_nome": "João", "cliente_telefone": "11988887777", "placa": "ABC1D23",
+    })
+    assert de_novo.status_code == 422 and de_novo.json()["detail"] == "Você já usou esse cupom."
+
+    # Financeiro mostra o desconto depois de concluído
+    client.patch(f"/api/admin/agendamentos/{ag['id']}", json={"status": "concluido", "forma_pagamento": "pix"}, headers=adm)
+    fin = client.get("/api/admin/financeiro", params={"inicio": SABADO, "fim": SABADO}, headers=adm).json()
+    assert (fin["recebido_centavos"], fin["descontos_centavos"]) == (6300, 700)
+    assert fin["por_cupom"] == [{"nome": "BEMVINDO10", "quantidade": 1, "total_centavos": 700}]
+    assert client.get("/api/admin/cupons", headers=adm).json()[0]["usos"] == 1
+
+
+def test_cupom_invalido_vencido_esgotado(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    def conferir(codigo):
+        return client.get(f"/api/cupons/{codigo}", params={"servico_id": 1})
+
+    assert conferir("NAOEXISTE").json()["detail"] == "Cupom inválido. Confira o código."
+    criar_cupom(client, adm, codigo="VELHO", validade="2026-12-31")           # relógio dos testes: 2027
+    assert conferir("VELHO").json()["detail"] == "Esse cupom venceu em 31/12/2026."
+    criar_cupom(client, adm, codigo="DEZREAIS", tipo="valor", valor=1000, limite_usos=1, uma_vez_por_cliente=False)
+    assert conferir("DEZREAIS").json()["preco_final_centavos"] == 3000       # R$ 40 - R$ 10
+    agendar_com = {"servico_id": 1, "cupom": "DEZREAIS", "cliente_nome": "Ana", "cliente_telefone": "11977776666",
+                   "placa": "XYZ1234"}
+    assert client.post("/api/agendamentos", json={**agendar_com, "inicio": f"{SABADO}T09:00:00"}).status_code == 201
+    assert conferir("DEZREAIS").json()["detail"] == "Esse cupom já esgotou."
+    # Desativado não vale
+    cupom = next(c for c in client.get("/api/admin/cupons", headers=adm).json() if c["codigo"] == "VELHO")
+    client.put(f"/api/admin/cupons/{cupom['id']}", json={**cupom, "validade": None, "ativo": False}, headers=adm)
+    assert conferir("VELHO").status_code == 422
+    # Desconto em reais nunca passa do preço; porcentagem acima de 100 é recusada
+    assert criar_cupom(client, adm, codigo="TUDO", valor=150).status_code == 422

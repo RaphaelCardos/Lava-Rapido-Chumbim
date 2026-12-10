@@ -4,10 +4,12 @@ import { useEffect, useState, type ReactNode } from 'react'
 
 import {
   agendar,
+  conferirCupom,
   listarDisponibilidade,
   listarHorarios,
   listarServicos,
   type Agendamento,
+  type CupomAplicado,
   type DiaDisponivel,
   type Servico,
 } from '../api'
@@ -62,10 +64,35 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   const [erro, setErro] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
   const [recarregar, setRecarregar] = useState(0) // aumentar este número busca tudo de novo
+  // Cupom de desconto
+  const [cupomTexto, setCupomTexto] = useState('')
+  const [cupom, setCupom] = useState<CupomAplicado | null>(null)
+  const [cupomErro, setCupomErro] = useState('')
+  const [conferindo, setConferindo] = useState(false)
+
+  /** Pergunta à API se o cupom vale e quanto desconta nesse serviço. */
+  function aplicarCupom(codigo: string, s: Servico | null) {
+    if (!codigo.trim() || !s) return
+    setConferindo(true)
+    setCupomErro('')
+    conferirCupom(codigo.trim(), s.id)
+      .then(setCupom)
+      .catch((e: Error) => {
+        setCupom(null)
+        setCupomErro(e.message)
+      })
+      .finally(() => setConferindo(false))
+  }
+  function tirarCupom() {
+    setCupom(null)
+    setCupomTexto('')
+    setCupomErro('')
+  }
 
   // Trocar serviço, dia ou recarregar limpa o que depende deles (mostra "carregando").
   function escolherServico(s: Servico) {
     setServico(s)
+    if (cupom) aplicarCupom(cupom.codigo, s) // o desconto em % muda com o preço do serviço
     setDias(null)
     setHorarios(null)
     setHorario(null)
@@ -139,7 +166,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
       const pedido = visitante
         ? { cliente_nome: visitante.nome.trim(), cliente_telefone: visitante.telefone }
         : {}
-      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, ...pedido })
+      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, ...pedido })
       if (visitante) localStorage.setItem(CHAVE_VISITANTE, JSON.stringify({ ...visitante, placa }))
       setConfirmado(feito)
       window.scrollTo(0, 0)
@@ -159,6 +186,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
   // Visitante: o botão fica ativo com o horário escolhido; se faltar algum dado, aparece o erro no campo.
   const podeConfirmar = !!horario && (visitante ? true : placaValida(placa))
   const textoBotao = horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'
+  const total = cupom ? cupom.preco_final_centavos : servico?.preco_centavos
 
   return (
     <main className="conteudo agendar">
@@ -293,6 +321,46 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
             )}
           </Secao>
         )}
+
+        <Secao titulo="Cupom de desconto">
+          {cupom ? (
+            <div className="cupom-aplicado">
+              <Icone nome="pricetag-outline" tamanho={22} />
+              <div>
+                <b>{cupom.codigo}</b>
+                <p className="suave">
+                  {cupom.descricao} · você economiza {reais(cupom.desconto_centavos)}
+                </p>
+              </div>
+              <button type="button" className="link" onClick={tirarCupom}>
+                Remover
+              </button>
+            </div>
+          ) : (
+            <form
+              className="cupom-linha"
+              onSubmit={(e) => {
+                e.preventDefault()
+                aplicarCupom(cupomTexto, servico)
+              }}
+            >
+              <Campo
+                rotulo="Tem um cupom? Digite aqui"
+                icone="pricetag-outline"
+                placeholder="EX.: BEMVINDO10"
+                className="cupom-input"
+                autoCapitalize="characters"
+                value={cupomTexto}
+                onChange={(e) => {
+                  setCupomTexto(e.target.value.toUpperCase())
+                  setCupomErro('')
+                }}
+                erro={cupomErro}
+              />
+              <Botao tipo="submit" texto="Aplicar" variante="contorno" carregando={conferindo} desativado={!cupomTexto.trim()} />
+            </form>
+          )}
+        </Secao>
       </div>
 
       {/* Resumo: coluna à direita no computador, barra fixa embaixo no celular */}
@@ -305,6 +373,14 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
           <dd>{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : '—'}</dd>
           <dt>Placa</dt>
           <dd>{placa || '—'}</dd>
+          {cupom && servico && (
+            <>
+              <dt>Preço</dt>
+              <dd>{reais(servico.preco_centavos)}</dd>
+              <dt>Cupom {cupom.codigo}</dt>
+              <dd className="desconto">− {reais(cupom.desconto_centavos)}</dd>
+            </>
+          )}
         </dl>
         <div className="resumo-total">
           <div className="resumo-celular">
@@ -312,7 +388,10 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
             <span className="suave">{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : 'Escolha o dia e o horário'}</span>
           </div>
           <span className="resumo-rotulo">Total</span>
-          <b className="resumo-preco">{servico ? reais(servico.preco_centavos) : ''}</b>
+          <span className="resumo-valores">
+            {cupom && servico && <s className="suave">{reais(servico.preco_centavos)}</s>}
+            <b className="resumo-preco">{total !== undefined ? reais(total) : ''}</b>
+          </span>
         </div>
         <Botao texto={textoBotao} icone="checkmark-circle-outline" onClick={confirmar} carregando={enviando} desativado={!podeConfirmar} />
       </aside>
@@ -380,6 +459,7 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• ${a.servico.nome}\n` +
   `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
   `• Placa ${a.placa}\n` +
+  (a.cupom_codigo ? `• Cupom ${a.cupom_codigo}: ${reais(a.preco_centavos)} (desconto de ${reais(a.desconto_centavos)})\n` : '') +
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
 
@@ -389,7 +469,13 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
     ['Data', dataPorExtenso(a.inicio.slice(0, 10))],
     ['Horário', `${hora(a.inicio)} às ${hora(a.fim)}`],
     ['Placa', a.placa],
-    ['Valor', reais(a.servico.preco_centavos)],
+    ...(a.desconto_centavos
+      ? ([
+          ['Preço', reais(a.servico.preco_centavos)],
+          [`Cupom ${a.cupom_codigo}`, `− ${reais(a.desconto_centavos)}`],
+        ] as [string, string][])
+      : []),
+    ['Valor a pagar', reais(a.preco_centavos)],
     ['Código', `#${String(a.id).padStart(4, '0')}`],
   ]
   return (

@@ -208,6 +208,11 @@ function ItemDaAgenda({ item: i, onMudou, onSumiu }: {
         <p className="suave">
           {i.servico.nome} · <b className="texto">{reais(i.preco_centavos)}</b>
           {!i.tem_conta && ' · sem conta'}
+          {i.cupom_codigo && (
+            <span className="selo selo-cupom" title={`Desconto de ${reais(i.desconto_centavos)}`}>
+              {i.cupom_codigo} −{reais(i.desconto_centavos)}
+            </span>
+          )}
         </p>
         <p className="item-agenda-linha">
           <span className="placa">{i.placa}</span>

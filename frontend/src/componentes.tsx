@@ -95,7 +95,8 @@ export function CartaoAgendamento({ agendamento: a, destaque, children }: {
       <div className="cartao-ag-info">
         <h3>{a.servico.nome}</h3>
         <p className="suave">
-          {hora(a.inicio)} às {hora(a.fim)} · {reais(a.servico.preco_centavos)}
+          {hora(a.inicio)} às {hora(a.fim)} · {reais(a.preco_centavos)}
+          {a.cupom_codigo && ` (cupom ${a.cupom_codigo})`}
         </p>
         <p className="cartao-ag-linha">
           <span className="placa">{a.placa}</span>

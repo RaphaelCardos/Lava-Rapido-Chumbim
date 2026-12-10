@@ -97,6 +97,9 @@ export function PainelFinanceiro() {
               valor={String(dados.faltas)}
               detalhe={dados.faltas ? `${reais(dados.perdido_centavos)} perdidos` : undefined}
             />
+            {dados.descontos_centavos > 0 && (
+              <Numero icone="pricetag-outline" rotulo="Descontos (cupons)" valor={reais(dados.descontos_centavos)} />
+            )}
           </div>
 
           {dados.atendimentos === 0 ? (
@@ -109,6 +112,7 @@ export function PainelFinanceiro() {
                 titulo="Por dia"
                 linhas={dados.por_dia.map((l) => ({ ...l, nome: dataCurta(l.nome) }))}
               />
+              {dados.por_cupom.length > 0 && <Tabela titulo="Descontos por cupom" linhas={dados.por_cupom} />}
             </div>
           )}
         </>

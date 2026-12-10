@@ -9,10 +9,12 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import {
   agendar,
+  conferirCupom,
   listarDisponibilidade,
   listarHorarios,
   listarServicos,
   type Agendamento,
+  type CupomAplicado,
   type DiaDisponivel,
   type Servico,
 } from '@/api'
@@ -51,10 +53,35 @@ export default function Agendar() {
   const [erro, setErro] = useState('')
   const [confirmado, setConfirmado] = useState<Agendamento | null>(null)
   const [recarregar, setRecarregar] = useState(0) // aumentar este número busca tudo de novo
+  // Cupom de desconto
+  const [cupomTexto, setCupomTexto] = useState('')
+  const [cupom, setCupom] = useState<CupomAplicado | null>(null)
+  const [cupomErro, setCupomErro] = useState('')
+  const [conferindo, setConferindo] = useState(false)
+
+  /** Pergunta à API se o cupom vale e quanto desconta nesse serviço. */
+  function aplicarCupom(codigo: string, s: Servico | null) {
+    if (!codigo.trim() || !s) return
+    setConferindo(true)
+    setCupomErro('')
+    conferirCupom(codigo.trim(), s.id)
+      .then(setCupom)
+      .catch((e: Error) => {
+        setCupom(null)
+        setCupomErro(e.message)
+      })
+      .finally(() => setConferindo(false))
+  }
+  function tirarCupom() {
+    setCupom(null)
+    setCupomTexto('')
+    setCupomErro('')
+  }
 
   // Trocar serviço, dia ou recarregar limpa o que depende deles (mostra "carregando").
   function escolherServico(s: Servico) {
     setServico(s)
+    if (cupom) aplicarCupom(cupom.codigo, s) // o desconto em % muda com o preço do serviço
     setDias(null)
     setHorarios(null)
     setHorario(null)
@@ -120,7 +147,7 @@ export default function Agendar() {
     setErro('')
     setEnviando(true)
     try {
-      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa }))
+      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo }))
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
       setErro((e as Error).message)
@@ -225,6 +252,53 @@ export default function Agendar() {
             />
           )}
         </Secao>
+
+        {/* Cupom de desconto ---------------------------------------------- */}
+        <Secao titulo="Cupom de desconto">
+          {cupom ? (
+            <View style={estilos.cupomAplicado}>
+              <Ionicons name="pricetag-outline" size={22} color={cores.ok} />
+              <View style={{ flex: 1 }}>
+                <Text style={estilos.cupomCodigo}>{cupom.codigo}</Text>
+                <Text style={estilos.suave}>
+                  {cupom.descricao} · você economiza {reais(cupom.desconto_centavos)}
+                </Text>
+              </View>
+              <Pressable onPress={tirarCupom} hitSlop={10}>
+                <Text style={estilos.link}>Remover</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <View style={estilos.cupomLinha}>
+              <View style={{ flex: 1 }}>
+                <Campo
+                  rotulo="Tem um cupom? Digite aqui"
+                  icone="pricetag-outline"
+                  placeholder="EX.: BEMVINDO10"
+                  autoCapitalize="characters"
+                  autoCorrect={false}
+                  value={cupomTexto}
+                  onChangeText={(t) => {
+                    setCupomTexto(t.toUpperCase())
+                    setCupomErro('')
+                  }}
+                  onSubmitEditing={() => aplicarCupom(cupomTexto, servico)}
+                  returnKeyType="done"
+                  erro={cupomErro}
+                />
+              </View>
+              <View style={estilos.cupomBotao}>
+                <Botao
+                  texto="Aplicar"
+                  variante="contorno"
+                  onPress={() => aplicarCupom(cupomTexto, servico)}
+                  carregando={conferindo}
+                  desativado={!cupomTexto.trim()}
+                />
+              </View>
+            </View>
+          )}
+        </Secao>
       </ScrollView>
 
       {/* Barra fixa embaixo com o resumo e o botão ------------------------ */}
@@ -236,7 +310,12 @@ export default function Agendar() {
               {dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : 'Escolha o dia e o horário'}
             </Text>
           </View>
-          <Text style={estilos.barraPreco}>{servico ? reais(servico.preco_centavos) : ''}</Text>
+          <View style={{ alignItems: 'flex-end' }}>
+            {!!cupom && !!servico && <Text style={estilos.barraPrecoAntigo}>{reais(servico.preco_centavos)}</Text>}
+            <Text style={estilos.barraPreco}>
+              {servico ? reais(cupom ? cupom.preco_final_centavos : servico.preco_centavos) : ''}
+            </Text>
+          </View>
         </View>
         <Botao
           texto={horario ? `Confirmar às ${hora(horario)}` : 'Escolha um horário'}
@@ -327,6 +406,7 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• ${a.servico.nome}\n` +
   `• ${dataPorExtenso(a.inicio.slice(0, 10))}, às ${hora(a.inicio)}\n` +
   `• Placa ${a.placa}\n` +
+  (a.cupom_codigo ? `• Cupom ${a.cupom_codigo}: ${reais(a.preco_centavos)} (desconto de ${reais(a.desconto_centavos)})\n` : '') +
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
 
@@ -338,7 +418,13 @@ function Confirmacao({ agendamento: a }: { agendamento: Agendamento }) {
     ['Data', dataPorExtenso(a.inicio.slice(0, 10))],
     ['Horário', `${hora(a.inicio)} às ${hora(a.fim)}`],
     ['Placa', a.placa],
-    ['Valor', reais(a.servico.preco_centavos)],
+    ...(a.desconto_centavos
+      ? ([
+          ['Preço', reais(a.servico.preco_centavos)],
+          [`Cupom ${a.cupom_codigo}`, `− ${reais(a.desconto_centavos)}`],
+        ] as [string, string][])
+      : []),
+    ['Valor a pagar', reais(a.preco_centavos)],
     ['Código', `#${String(a.id).padStart(4, '0')}`],
   ]
   return (
@@ -435,6 +521,21 @@ const criarEstilos = (cores: Cores) =>
     barraServico: { fontWeight: '700', color: cores.texto },
     barraQuando: { color: cores.textoSuave, fontSize: 13 },
     barraPreco: { fontWeight: '800', fontSize: 18, color: cores.ciano },
+    barraPrecoAntigo: { fontSize: 12, color: cores.textoSuave, textDecorationLine: 'line-through' },
+    cupomLinha: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+    cupomBotao: { marginTop: 26, width: 110 },
+    cupomAplicado: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 12,
+      padding: 14,
+      borderRadius: raio.medio,
+      borderWidth: 1.5,
+      borderStyle: 'dashed',
+      borderColor: cores.ok,
+      backgroundColor: cores.okFundo,
+    },
+    cupomCodigo: { fontWeight: '800', letterSpacing: 1, color: cores.texto },
     check: {
       alignSelf: 'center',
       width: 84,

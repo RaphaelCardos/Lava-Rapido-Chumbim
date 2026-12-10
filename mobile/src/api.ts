@@ -66,6 +66,16 @@ export interface Agendamento {
   placa: string
   inicio: string
   fim: string
+  preco_centavos: number // valor a pagar (já com o desconto do cupom)
+  desconto_centavos: number
+  cupom_codigo: string | null
+}
+
+export interface CupomAplicado {
+  codigo: string
+  descricao: string // ex.: "10% de desconto"
+  desconto_centavos: number
+  preco_final_centavos: number
 }
 
 // ---------------------------------------------------------------------------
@@ -140,7 +150,10 @@ export const atualizarMeusDados = (dados: { nome: string; placa: string }) =>
   chamar<Cliente>('/api/me', json('PUT', dados))
 
 // Agendamentos (precisam de login)
-export const agendar = (dados: { servico_id: number; inicio: string; placa?: string }) =>
+export const agendar = (dados: { servico_id: number; inicio: string; placa?: string; cupom?: string }) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
+/** Confere o cupom antes de agendar (a API confere de novo na hora de agendar). */
+export const conferirCupom = (codigo: string, servicoId: number) =>
+  chamar<CupomAplicado>(`/api/cupons/${encodeURIComponent(codigo)}?servico_id=${servicoId}`)
 export const meusAgendamentos = () => chamar<Agendamento[]>('/api/me/agendamentos')
 export const cancelarAgendamento = (id: number) => chamar<void>(`/api/me/agendamentos/${id}`, { method: 'DELETE' })

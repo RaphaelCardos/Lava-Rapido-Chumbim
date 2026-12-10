@@ -24,6 +24,9 @@ COLUNAS_NOVAS = [
     "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS preco_centavos INTEGER NOT NULL DEFAULT 0",
     "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS status VARCHAR(20) NOT NULL DEFAULT 'agendado'",
     "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS forma_pagamento VARCHAR(20)",
+    "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS cupom_codigo VARCHAR(30)",
+    "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS desconto_centavos INTEGER NOT NULL DEFAULT 0",
+    "CREATE INDEX IF NOT EXISTS ix_agendamentos_cupom_codigo ON agendamentos (cupom_codigo)",
     # Agendamentos antigos (de antes do preço ser copiado) ficam com o preço atual do serviço.
     "UPDATE agendamentos a SET preco_centavos = s.preco_centavos FROM servicos s "
     "WHERE a.servico_id = s.id AND a.preco_centavos = 0",

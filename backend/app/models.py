@@ -1,8 +1,8 @@
 """Tabelas do banco. Cada classe vira uma tabela no PostgreSQL."""
 
-from datetime import datetime
+from datetime import date, datetime
 
-from sqlalchemy import DateTime, ForeignKey, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, String, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .config import telefones_admin
@@ -68,9 +68,29 @@ class Agendamento(Base):
     # "agendado" -> o administrador marca "concluido" (com a forma de pagamento) ou "faltou".
     status: Mapped[str] = mapped_column(String(20), default="agendado")
     forma_pagamento: Mapped[str | None] = mapped_column(String(20))  # dinheiro, pix ou cartao
+    # Cupom usado (se houver). preco_centavos acima já é o valor com o desconto.
+    cupom_codigo: Mapped[str | None] = mapped_column(String(30), index=True)
+    desconto_centavos: Mapped[int] = mapped_column(default=0)
 
     servico: Mapped[Servico] = relationship()
 
     @property
     def tem_conta(self) -> bool:
         return self.cliente_id is not None
+
+
+class Cupom(Base):
+    """Cupom de desconto criado pelo administrador no Painel."""
+
+    __tablename__ = "cupons"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    codigo: Mapped[str] = mapped_column(String(30), unique=True)  # sempre em MAIÚSCULAS, ex.: BEMVINDO10
+    tipo: Mapped[str] = mapped_column(String(12))  # "porcentagem" (10 = 10%) ou "valor" (em centavos)
+    valor: Mapped[int]
+    validade: Mapped[date | None] = mapped_column(Date)  # último dia que vale (vazio = não vence)
+    limite_usos: Mapped[int | None]  # quantas vezes pode ser usado no total (vazio = sem limite)
+    uma_vez_por_cliente: Mapped[bool] = mapped_column(default=True)
+    ativo: Mapped[bool] = mapped_column(default=True)
+    criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+

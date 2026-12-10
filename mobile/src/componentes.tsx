@@ -180,7 +180,8 @@ export function CartaoAgendamento({ agendamento: a, destaque, children }: {
       <View style={{ flex: 1, gap: 2 }}>
         <Text style={estilos.cartaoTitulo}>{a.servico.nome}</Text>
         <Text style={estilos.cartaoInfo}>
-          {hora(a.inicio)} às {hora(a.fim)} · {reais(a.servico.preco_centavos)}
+          {hora(a.inicio)} às {hora(a.fim)} · {reais(a.preco_centavos)}
+          {a.cupom_codigo ? ` (cupom ${a.cupom_codigo})` : ''}
         </Text>
         <View style={estilos.linha}>
           <Text style={estilos.placa}>{a.placa}</Text>

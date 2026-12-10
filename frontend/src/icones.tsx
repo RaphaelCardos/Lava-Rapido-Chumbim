@@ -40,6 +40,8 @@ import {
   personOutline,
   personRemoveOutline,
   phonePortraitOutline,
+  pricetagOutline,
+  pricetagsOutline,
   saveOutline,
   searchOutline,
   shieldCheckmarkOutline,
@@ -62,7 +64,8 @@ const ICONES: Record<string, string> = {
   closeCircleOutline, colorWandOutline, constructOutline, diamondOutline, eyeOffOutline,
   eyeOutline, flashOutline, home, leafOutline, lockClosedOutline, logInOutline, logOutOutline,
   logoWhatsapp, moonOutline, partlySunnyOutline, peopleOutline, personCircle, personOutline,
-  personRemoveOutline, phonePortraitOutline, saveOutline, searchOutline, shieldCheckmarkOutline,
+  personRemoveOutline, phonePortraitOutline, pricetagOutline, pricetagsOutline,
+  saveOutline, searchOutline, shieldCheckmarkOutline,
   snowOutline, sparklesOutline, starOutline, statsChartOutline, sunnyOutline, thumbsUpOutline,
   timeOutline, walletOutline, water, waterOutline,
 }

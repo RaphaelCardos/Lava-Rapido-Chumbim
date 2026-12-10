@@ -425,7 +425,28 @@ img { display: block; }
 }
 .topo-entrar:hover { background: var(--superficie-alta); }
 
+/* ---------------- Cupom ---------------- */
+.cupom-linha { display: flex; align-items: flex-start; gap: 8px; }
+.cupom-linha .campo { flex: 1; min-width: 0; }
+.cupom-linha .botao { width: auto; margin-top: 26px; min-height: 50px; padding: 10px 18px; }
+.cupom-input { text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.cupom-aplicado {
+  display: flex; align-items: center; gap: 12px; padding: 14px;
+  background: var(--ok-fundo); color: var(--ok); border: 1.5px dashed var(--ok); border-radius: var(--raio);
+}
+.cupom-aplicado div { flex: 1; color: var(--texto); }
+.cupom-aplicado b { letter-spacing: .06em; }
+.desconto { color: var(--ok); }
+.resumo-valores { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.resumo-valores s { font-size: .85rem; }
+
 /* ---------------- Painel do administrador ---------------- */
+.selo-cupom { margin-left: 6px; background: var(--ok-fundo); color: var(--ok); border-color: transparent; }
+.cupom { display: flex; flex-direction: column; gap: 6px; }
+.cupom.desativado { opacity: .7; border-style: dashed; }
+.cupom-codigo { display: inline-flex; align-items: center; gap: 6px; font-weight: 800; letter-spacing: .08em; font-size: 1.1rem; }
+.cupom-desconto { color: var(--ok); font-size: 1.15rem; }
+.cupom .link { align-self: flex-start; }
 :root { --ok: #34d17a; --ok-fundo: #0e2a1b; --aviso-fundo: #2a2210; --aviso: #ffc94d; }
 [data-tema="claro"] { --ok: #1b7a43; --ok-fundo: #e3f5ea; --aviso-fundo: #fff6dc; --aviso: #8a5a00; }
 .texto { color: var(--texto); }
@@ -585,7 +606,7 @@ p.item-agenda-linha { justify-content: flex-start; }
   .boas-vindas h1 { font-size: 1.6rem; }
   .botao-agendar { min-width: 0; width: 100%; }
   .grade-servicos { grid-template-columns: 1fr; }
-  .painel-abas { width: 100%; display: grid; grid-template-columns: repeat(4, 1fr); border-radius: var(--raio); }
+  .painel-abas { width: 100%; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); border-radius: var(--raio); }
   .painel-abas button { flex-direction: column; gap: 2px; padding: 8px 2px; font-size: .74rem; border-radius: var(--raio-pequeno); }
   .numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .numero b { font-size: 1.25rem; }

@@ -5,7 +5,8 @@ Rotas públicas:
   GET    /api/servicos                                       -> serviços, preços, descrição e ícone
   GET    /api/horarios?servico_id=1&dia=AAAA-MM-DD           -> horários livres no dia
   GET    /api/disponibilidade?servico_id=1&inicio=AAAA-MM-DD -> quantos horários livres por dia
-  POST   /api/agendamentos                                   -> agenda (logado ou não)
+  GET    /api/cupons/BEMVINDO10?servico_id=1                 -> o cupom vale? quanto desconta?
+  POST   /api/agendamentos                                   -> agenda (logado ou não), com cupom opcional
 
 Conta (login):
   POST   /api/auth/cadastro    -> cria a conta e já entra
@@ -29,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import admin, config, horarios
+from . import admin, config, cupons, horarios
 from .auth import cliente_logado, cliente_opcional, criar_sessao, gerar_hash, senha_confere
 from .db import get_db
 from .horarios import horarios_livres
@@ -39,6 +40,7 @@ from .schemas import (
     AgendamentoIn,
     AgendamentoOut,
     CadastroIn,
+    CupomAplicado,
     ClienteOut,
     DiaDisponivel,
     LoginIn,
@@ -146,6 +148,17 @@ def listar_disponibilidade(
     return resultado
 
 
+@app.get("/api/cupons/{codigo}", response_model=CupomAplicado)
+def conferir_cupom(codigo: str, servico_id: int, cliente: Cliente | None = Depends(cliente_opcional),
+                   db: Session = Depends(get_db)):
+    """Mostra o desconto antes de agendar. Na hora de agendar, a API confere tudo de novo."""
+    servico = buscar_servico(db, servico_id)
+    cupom = cupons.validar(db, codigo, cliente.telefone if cliente else None)
+    desconto = cupons.calcular_desconto(cupom, servico.preco_centavos)
+    return CupomAplicado(codigo=cupom.codigo, descricao=cupons.descricao(cupom), desconto_centavos=desconto,
+                         preco_final_centavos=servico.preco_centavos - desconto)
+
+
 # ---------------------------------------------------------------------------
 # Conta
 # ---------------------------------------------------------------------------
@@ -240,6 +253,9 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
     if inicio not in horarios_livres(db, inicio.date(), servico):
         raise HTTPException(status_code=409, detail="Esse horário não está mais disponível")
 
+    cupom = cupons.validar(db, dados.cupom, telefone) if dados.cupom else None
+    desconto = cupons.calcular_desconto(cupom, servico.preco_centavos) if cupom else 0
+
     agendamento = Agendamento(
         servico_id=servico.id,
         cliente_id=cliente.id if cliente else None,
@@ -248,7 +264,9 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         placa=placa,
         inicio=inicio,
         fim=inicio + timedelta(minutes=servico.duracao_minutos),
-        preco_centavos=servico.preco_centavos,
+        preco_centavos=servico.preco_centavos - desconto,
+        desconto_centavos=desconto,
+        cupom_codigo=cupom.codigo if cupom else None,
     )
     db.add(agendamento)
     db.commit()

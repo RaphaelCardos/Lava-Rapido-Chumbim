@@ -52,6 +52,16 @@ export interface Agendamento {
   placa: string
   inicio: string
   fim: string
+  preco_centavos: number // valor a pagar (já com o desconto do cupom)
+  desconto_centavos: number
+  cupom_codigo: string | null
+}
+
+export interface CupomAplicado {
+  codigo: string
+  descricao: string // ex.: "10% de desconto"
+  desconto_centavos: number
+  preco_final_centavos: number
 }
 
 // ---------------------------------------------------------------------------
@@ -138,8 +148,12 @@ export const agendar = (dados: {
   placa?: string
   cliente_nome?: string
   cliente_telefone?: string
+  cupom?: string
 }) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
+/** Confere o cupom antes de agendar (a API confere de novo na hora de agendar). */
+export const conferirCupom = (codigo: string, servicoId: number) =>
+  chamar<CupomAplicado>(`/api/cupons/${encodeURIComponent(codigo)}?servico_id=${servicoId}`)
 export const meusAgendamentos = () => chamar<Agendamento[]>('/api/me/agendamentos')
 export const cancelarAgendamento = (id: number) => chamar<void>(`/api/me/agendamentos/${id}`, { method: 'DELETE' })
 
@@ -151,7 +165,6 @@ export type FormaPagamento = 'dinheiro' | 'pix' | 'cartao'
 
 export interface ItemAgenda extends Agendamento {
   cliente_telefone: string
-  preco_centavos: number // preço na hora de agendar
   status: Status
   forma_pagamento: FormaPagamento | null
   tem_conta: boolean
@@ -171,9 +184,11 @@ export interface Financeiro {
   faltas: number
   perdido_centavos: number
   sem_baixa: number
+  descontos_centavos: number
   por_servico: LinhaFinanceiro[]
   por_pagamento: LinhaFinanceiro[]
   por_dia: LinhaFinanceiro[]
+  por_cupom: LinhaFinanceiro[] // total = quanto cada cupom descontou
 }
 
 export interface ClienteResumo {
@@ -194,9 +209,31 @@ export interface ServicoAdmin extends Servico {
 }
 export type ServicoAdminIn = Omit<ServicoAdmin, 'id'>
 
+export interface CupomIn {
+  codigo: string
+  tipo: 'porcentagem' | 'valor'
+  valor: number // porcentagem (1 a 100) ou centavos
+  validade: string | null // "AAAA-MM-DD"
+  limite_usos: number | null
+  uma_vez_por_cliente: boolean
+  ativo: boolean
+}
+export interface Cupom extends CupomIn {
+  id: number
+  descricao: string
+  usos: number
+}
+
 export const admin = {
   agenda: (inicio: string, dias = 7) => chamar<ItemAgenda[]>(`/api/admin/agenda?inicio=${inicio}&dias=${dias}`),
-  encaixar: (dados: { servico_id: number; inicio: string; cliente_nome: string; cliente_telefone: string; placa: string }) =>
+  encaixar: (dados: {
+    servico_id: number
+    inicio: string
+    cliente_nome: string
+    cliente_telefone: string
+    placa: string
+    cupom?: string
+  }) =>
     chamar<ItemAgenda>('/api/admin/agendamentos', json('POST', dados)),
   mudarStatus: (id: number, status: Status, forma_pagamento: FormaPagamento | null = null) =>
     chamar<ItemAgenda>(`/api/admin/agendamentos/${id}`, json('PATCH', { status, forma_pagamento })),
@@ -207,5 +244,8 @@ export const admin = {
   criarServico: (dados: ServicoAdminIn) => chamar<ServicoAdmin>('/api/admin/servicos', json('POST', dados)),
   salvarServico: (id: number, dados: ServicoAdminIn) =>
     chamar<ServicoAdmin>(`/api/admin/servicos/${id}`, json('PUT', dados)),
+  cupons: () => chamar<Cupom[]>('/api/admin/cupons'),
+  criarCupom: (dados: CupomIn) => chamar<Cupom>('/api/admin/cupons', json('POST', dados)),
+  salvarCupom: (id: number, dados: CupomIn) => chamar<Cupom>(`/api/admin/cupons/${id}`, json('PUT', dados)),
 }
 
