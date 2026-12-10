@@ -1,10 +1,12 @@
 // Clientes: todo mundo que tem conta ou já agendou. Quem mais gastou aparece primeiro.
+// Em cada cliente, "Agendamentos" abre a lista dele para alterar ou remover (igual na Agenda).
 import { useCallback, useEffect, useState } from 'react'
 
-import { admin, type ClienteResumo } from '../../api'
+import { admin, type ClienteResumo, type ItemAgenda } from '../../api'
 import { Carregando, MensagemErro } from '../../componentes'
 import { dataCurta, hora, mascaraTelefone, reais } from '../../formatar'
 import { Icone } from '../../icones'
+import { ItemDaAgenda } from './Agenda'
 import { whatsDoCliente } from './comum'
 
 const quando = (iso: string) => `${dataCurta(iso.slice(0, 10))}, ${hora(iso)}`
@@ -13,6 +15,7 @@ export function PainelClientes() {
   const [lista, setLista] = useState<ClienteResumo[] | null>(null)
   const [erro, setErro] = useState('')
   const [busca, setBusca] = useState('')
+  const [aberto, setAberto] = useState<string | null>(null) // telefone do cliente com a lista aberta
 
   const buscar = useCallback(
     () =>
@@ -70,7 +73,7 @@ export function PainelClientes() {
 
       <div className="grade-clientes">
         {filtrados?.map((c) => (
-          <article key={c.telefone} className="cartao cliente">
+          <article key={c.telefone} className={`cartao cliente ${aberto === c.telefone ? 'cliente-aberto' : ''}`}>
             <div className="item-agenda-linha">
               <h3>{c.nome}</h3>
               {!c.tem_conta && <span className="selo">sem conta</span>}
@@ -107,9 +110,76 @@ export function PainelClientes() {
                 'Ainda não veio'
               )}
             </p>
+            {c.agendamentos > 0 && (
+              <button
+                type="button"
+                className="acao cliente-ver"
+                aria-expanded={aberto === c.telefone}
+                onClick={() => setAberto(aberto === c.telefone ? null : c.telefone)}
+              >
+                <Icone nome={aberto === c.telefone ? 'chevron-up' : 'calendar-outline'} tamanho={16} />
+                {aberto === c.telefone ? 'Fechar agendamentos' : `Agendamentos (${c.agendamentos})`}
+              </button>
+            )}
+            {aberto === c.telefone && <AgendamentosDoCliente telefone={c.telefone} onMudou={() => void buscar()} />}
           </article>
         ))}
       </div>
     </section>
+  )
+}
+
+/** Lista de agendamentos de um cliente, com alterar, cancelar, concluído e faltou. */
+function AgendamentosDoCliente({ telefone, onMudou }: { telefone: string; onMudou: () => void }) {
+  const [itens, setItens] = useState<ItemAgenda[] | null>(null)
+  const [erro, setErro] = useState('')
+  const [tentativa, setTentativa] = useState(0)
+
+  useEffect(() => {
+    let ativo = true
+    admin
+      .agendamentosDoCliente(telefone)
+      .then((lista) => ativo && setItens(lista))
+      .catch((e: Error) => ativo && setErro(e.message))
+    return () => {
+      ativo = false
+    }
+  }, [telefone, tentativa])
+
+  if (erro)
+    return (
+      <MensagemErro
+        texto={erro}
+        onTentarDeNovo={() => {
+          setErro('')
+          setTentativa((n) => n + 1)
+        }}
+      />
+    )
+  if (!itens) return <Carregando texto="Buscando agendamentos…" />
+  if (itens.length === 0) return <p className="vazio-pequeno suave">Nenhum agendamento.</p>
+  return (
+    <div className="lista-agenda">
+      {itens.map((i) => (
+        <ItemDaAgenda
+          key={i.id}
+          item={i}
+          comDia
+          onMudou={(novo) => {
+            // Mudou o telefone? Ele vira outro cliente: sai desta lista.
+            setItens((lista) =>
+              novo.cliente_telefone === telefone
+                ? (lista?.map((x) => (x.id === novo.id ? novo : x)) ?? null)
+                : (lista?.filter((x) => x.id !== novo.id) ?? null),
+            )
+            onMudou()
+          }}
+          onSumiu={() => {
+            setItens((lista) => lista?.filter((x) => x.id !== i.id) ?? null)
+            onMudou()
+          }}
+        />
+      ))}
+    </div>
   )
 }

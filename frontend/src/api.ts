@@ -251,6 +251,8 @@ export const admin = {
   cancelar: (id: number) => chamar<void>(`/api/admin/agendamentos/${id}`, { method: 'DELETE' }),
   financeiro: (inicio: string, fim: string) => chamar<Financeiro>(`/api/admin/financeiro?inicio=${inicio}&fim=${fim}`),
   clientes: () => chamar<ClienteResumo[]>('/api/admin/clientes'),
+  agendamentosDoCliente: (telefone: string) =>
+    chamar<ItemAgenda[]>(`/api/admin/clientes/${encodeURIComponent(telefone)}/agendamentos`),
   servicos: () => chamar<ServicoAdmin[]>('/api/admin/servicos'),
   criarServico: (dados: ServicoAdminIn) => chamar<ServicoAdmin>('/api/admin/servicos', json('POST', dados)),
   salvarServico: (id: number, dados: ServicoAdminIn) =>

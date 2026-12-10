@@ -1,5 +1,6 @@
 // Pedaços de tela reaproveitados em mais de um lugar.
 import Ionicons from '@expo/vector-icons/Ionicons'
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons'
 import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
 import {
   ActivityIndicator,
@@ -26,6 +27,12 @@ export type NomeIcone = ComponentProps<typeof Ionicons>['name']
 /** O ícone de cada serviço vem do banco. Se o nome não existir no Ionicons, usa um carro. */
 export const iconeDoServico = (nome: string): NomeIcone =>
   nome in Ionicons.glyphMap ? (nome as NomeIcone) : 'car-outline'
+
+/** Ícone de um serviço. "moto" não existe no Ionicons: vem do MaterialCommunityIcons (mesmo pacote). */
+export function IconeServico({ nome, size, color }: { nome: string; size: number; color: string }) {
+  if (nome === 'moto') return <MaterialCommunityIcons name="motorbike" size={size + 2} color={color} />
+  return <Ionicons name={iconeDoServico(nome)} size={size} color={color} />
+}
 
 /** Pergunta "tem certeza?". Alert com botões não funciona na web, então lá usamos window.confirm. */
 export function confirmar(titulo: string, mensagem: string, textoOk: string): Promise<boolean> {

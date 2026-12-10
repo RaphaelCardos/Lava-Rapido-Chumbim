@@ -146,6 +146,8 @@ Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê 
 - **Financeiro:** recebido, a receber, carros lavados, ticket médio e faltas, por período, com
   totais por serviço, forma de pagamento e dia. Só conta como recebido o que foi marcado *Concluído*.
 - **Clientes:** todo mundo que tem conta ou já agendou, quanto gastou, lavagens, faltas e próxima visita.
+  O botão *Agendamentos* abre os horários daquele cliente (próximos primeiro) com *Alterar*, *Cancelar*,
+  *Concluído* e *Faltou*, iguais aos da Agenda.
 - **Serviços:** muda preço, duração, descrição e ícone, cria serviço novo ou tira do ar.
   O preço fica guardado em cada agendamento, então mudar o preço não muda o histórico.
 

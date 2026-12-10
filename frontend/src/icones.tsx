@@ -75,6 +75,12 @@ const ICONES: Record<string, string> = {
   searchOutline, shieldCheckmarkOutline, snowOutline, sparklesOutline, starOutline,
   statsChartOutline, sunnyOutline, thumbsUpOutline, timeOutline, walletOutline, water,
   waterOutline,
+  // O Ionicons não tem moto: este é desenhado aqui (mesmo tamanho 512x512 dos outros).
+  moto:
+    'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">' +
+    '<circle cx="112" cy="352" r="64" fill="none" stroke-width="32"/><circle cx="400" cy="352" r="64" fill="none" stroke-width="32"/>' +
+    '<circle cx="112" cy="352" r="16"/><circle cx="400" cy="352" r="16"/><path d="M64 248h144l32-40h88l24 40-40 88H208l-48-56H64z"/>' +
+    '<path d="M112 352l96-24M400 352l-64-176m-32-8h56" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="32"/></svg>',
 }
 
 /** "car-sport-outline" (nome usado no app e no banco) -> "carSportOutline" (nome no pacote ionicons). */

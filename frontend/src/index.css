@@ -616,6 +616,13 @@ p.item-agenda-linha { justify-content: flex-start; }
 .busca input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; font-size: 1rem; color: var(--texto); }
 .grade-clientes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr)); gap: 12px; align-items: start; }
 .cliente { display: flex; flex-direction: column; gap: 8px; }
+/* Cliente com a lista de agendamentos aberta ocupa a linha inteira (os cartões da agenda precisam de espaço). */
+.cliente-aberto { grid-column: 1 / -1; }
+.cliente-ver { align-self: flex-start; }
+.lista-agenda { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; }
+.lista-agenda .item-agenda { background: var(--superficie-alta); }
+.item-agenda-hora .item-agenda-dia { color: var(--ciano); font-weight: 700; font-size: .75rem; white-space: nowrap; }
+.item-agenda-hora:has(.item-agenda-dia) { width: 66px; }
 .cliente-numeros { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
 .cliente-numeros div { background: var(--superficie-alta); border-radius: var(--raio-pequeno); padding: 8px; }
 .cliente-numeros dt { font-size: .72rem; color: var(--suave); font-weight: 600; }

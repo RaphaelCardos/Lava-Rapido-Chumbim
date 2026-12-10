@@ -10,6 +10,7 @@ Todas as rotas começam com /api/admin e só funcionam para quem está em telefo
   DELETE /api/admin/agendamentos/{id}                 -> cancela
   GET    /api/admin/financeiro?inicio=...&fim=...     -> quanto entrou, quanto falta receber, por serviço...
   GET    /api/admin/clientes                          -> quem agenda, quantas vezes, quanto já gastou
+  GET    /api/admin/clientes/{telefone}/agendamentos  -> agendamentos de um cliente (para alterar/remover)
   GET    /api/admin/servicos                          -> todos os serviços (até os desativados)
   POST   /api/admin/servicos                          -> serviço novo
   PUT    /api/admin/servicos/{id}                     -> muda preço, duração, descrição ou desativa
@@ -339,6 +340,16 @@ def clientes(db: Session = Depends(get_db)):
         for r in resumo.values()
     ]
     return sorted(lista, key=lambda c: (-c.gasto_centavos, -c.agendamentos, c.nome.lower()))
+
+
+@rotas.get("/clientes/{telefone}/agendamentos", response_model=list[ItemAgenda])
+def agendamentos_do_cliente(telefone: str, db: Session = Depends(get_db)):
+    """Agendamentos de um cliente (pelo telefone): os próximos primeiro, depois os antigos (do mais novo)."""
+    agora = horarios.agora()
+    lista = db.scalars(select(Agendamento).where(Agendamento.cliente_telefone == telefone)).all()
+    proximos = sorted((a for a in lista if a.inicio >= agora), key=lambda a: a.inicio)
+    antigos = sorted((a for a in lista if a.inicio < agora), key=lambda a: a.inicio, reverse=True)
+    return [_item(a) for a in proximos + antigos]
 
 
 # ---------------------------------------------------------------------------

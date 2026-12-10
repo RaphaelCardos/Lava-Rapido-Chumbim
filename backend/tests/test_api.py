@@ -334,3 +334,20 @@ def test_admin_altera_e_rastro(client, monkeypatch):
     # Cancelar apaga o agendamento e o rastro junto
     assert client.delete(url, headers=adm).status_code == 204
 
+
+
+def test_agendamentos_de_um_cliente(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    dados = {"cliente_nome": "Ana", "cliente_telefone": "11977776666", "placa": "ANA1B23"}
+    domingo = client.post("/api/agendamentos", json={"servico_id": 1, "inicio": f"{DOMINGO}T10:00:00", **dados}).json()
+    sabado = client.post("/api/agendamentos", json={"servico_id": 1, "inicio": f"{SABADO}T09:00:00", **dados}).json()
+    agendar(client, 1, f"{SABADO}T10:00:00", "OUT1R00")  # outro cliente: não entra na lista
+
+    url = "/api/admin/clientes/11977776666/agendamentos"
+    assert client.get(url).status_code == 401
+    lista = client.get(url, headers=adm).json()
+    assert [a["id"] for a in lista] == [sabado["id"], domingo["id"]]  # o mais perto primeiro
+    assert lista[0]["historico"][0]["texto"].startswith("Agendado")
+    # Remove pelo cliente: some da lista
+    assert client.delete(f"/api/admin/agendamentos/{sabado['id']}", headers=adm).status_code == 204
+    assert [a["id"] for a in client.get(url, headers=adm).json()] == [domingo["id"]]

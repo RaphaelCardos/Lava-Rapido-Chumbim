@@ -7,7 +7,7 @@ import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'r
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { listarServicos, meusAgendamentos, type Agendamento, type Servico } from '@/api'
-import { BotaoWhatsApp, CartaoAgendamento, Carregando, Logo, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
+import { BotaoWhatsApp, CartaoAgendamento, Carregando, Logo, MensagemErro, TituloSecao, IconeServico } from '@/componentes'
 import { reais, saudacao } from '@/formatar'
 import { useLoja } from '@/loja'
 import { useSessao } from '@/sessao'
@@ -96,7 +96,7 @@ export default function Inicio() {
               style={({ pressed }) => [estilos.servico, pressed && { borderColor: cores.azul }]}
             >
               <View style={estilos.servicoIcone}>
-                <Ionicons name={iconeDoServico(s.icone)} size={24} color={cores.ciano} />
+                <IconeServico nome={s.icone} size={24} color={cores.ciano} />
               </View>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={estilos.servicoNome}>{s.nome}</Text>

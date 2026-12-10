@@ -155,14 +155,18 @@ export function PainelAgenda() {
   )
 }
 
-function ItemDaAgenda({
+/** Um agendamento com as ações (concluído, faltou, alterar, cancelar). Usado na Agenda e em Clientes. */
+export function ItemDaAgenda({
   item: i,
   onMudou,
   onSumiu,
+  comDia = false,
 }: {
   item: ItemAgenda
   onMudou: (i: ItemAgenda) => void
   onSumiu: () => void
+  /** Mostra o dia em cima da hora (em Clientes os agendamentos são de dias diferentes). */
+  comDia?: boolean
 }) {
   const [escolhendoPagamento, setEscolhendoPagamento] = useState(false)
   const [ocupado, setOcupado] = useState(false)
@@ -184,7 +188,8 @@ function ItemDaAgenda({
   }
 
   function cancelar() {
-    const texto = `Cancelar o agendamento de ${i.cliente_nome}?\n\n${i.servico.nome}, ${hora(i.inicio)}`
+    const dia = dataPorExtenso(i.inicio.slice(0, 10)).toLowerCase()
+    const texto = `Cancelar o agendamento de ${i.cliente_nome}?\n\n${i.servico.nome}, ${dia}, às ${hora(i.inicio)}`
     if (window.confirm(texto)) void fazer(() => admin.cancelar(i.id))
   }
 
@@ -193,6 +198,7 @@ function ItemDaAgenda({
   return (
     <article className={`item-agenda status-${i.status}`} aria-busy={ocupado}>
       <div className="item-agenda-hora">
+        {comDia && <span className="item-agenda-dia">{diaCurto(i.inicio)}</span>}
         <b>{hora(i.inicio)}</b>
         <span>até {hora(i.fim)}</span>
       </div>
@@ -331,10 +337,15 @@ function ItemDaAgenda({
 
 const ORIGEM: Record<string, string> = { app: 'pelo app', site: 'pelo site', painel: 'no painel (encaixe)' }
 
+/** "2026-12-08T21:15:00" -> "ter 08/12" */
+function diaCurto(iso: string) {
+  const dia = iso.slice(0, 10)
+  return `${diaDaSemanaCurto(dia).toLowerCase()} ${dia.slice(8, 10)}/${dia.slice(5, 7)}`
+}
+
 /** "2026-12-08T21:15:00" -> "em ter 08/12 às 21:15" */
 function quandoFoi(iso: string) {
-  const dia = iso.slice(0, 10)
-  return `em ${diaDaSemanaCurto(dia).toLowerCase()} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora(iso)}`
+  return `em ${diaCurto(iso)} às ${hora(iso)}`
 }
 
 /** Corrigir um agendamento feito errado: outro dia/hora, outro serviço ou dados do cliente. */

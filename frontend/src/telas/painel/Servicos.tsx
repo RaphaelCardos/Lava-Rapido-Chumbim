@@ -11,6 +11,7 @@ import { Icone } from '../../icones'
 const ICONES = [
   'water-outline', 'car-outline', 'car-sport-outline', 'sparkles-outline', 'brush-outline', 'color-wand-outline',
   'diamond-outline', 'leaf-outline', 'snow-outline', 'shield-checkmark-outline', 'star-outline', 'flash-outline',
+  'moto',
 ]
 
 const NOVO: ServicoAdminIn = {

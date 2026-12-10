@@ -19,7 +19,7 @@ import {
   type DiaDisponivel,
   type Servico,
 } from '@/api'
-import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao, iconeDoServico } from '@/componentes'
+import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao, IconeServico } from '@/componentes'
 import {
   dataCurta,
   dataPorExtenso,
@@ -182,7 +182,7 @@ export default function Agendar() {
                   style={[estilos.servico, ativo && estilos.servicoAtivo]}
                   accessibilityState={{ selected: ativo }}
                 >
-                  <Ionicons name={iconeDoServico(s.icone)} size={22} color={ativo ? cores.ciano : cores.textoSuave} />
+                  <IconeServico nome={s.icone} size={22} color={ativo ? cores.ciano : cores.textoSuave} />
                   <Text style={estilos.servicoNome}>{s.nome}</Text>
                   <Text style={[estilos.servicoInfo, ativo && { color: cores.gelo }]}>
                     {reais(s.preco_centavos)} · {s.duracao_minutos} min

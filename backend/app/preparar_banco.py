@@ -33,6 +33,10 @@ COLUNAS_NOVAS = [
     # Agendamentos antigos (de antes do preço ser copiado) ficam com o preço atual do serviço.
     "UPDATE agendamentos a SET preco_centavos = s.preco_centavos FROM servicos s "
     "WHERE a.servico_id = s.id AND a.preco_centavos = 0",
+    # Ícone de moto (novo): serviço com "moto" no nome ganha o ícone. Roda uma vez só:
+    # depois que algum serviço usa "moto", não mexe mais (o dono pode trocar no Painel).
+    "UPDATE servicos SET icone = 'moto' WHERE nome ILIKE '%moto%' "
+    "AND NOT EXISTS (SELECT 1 FROM servicos WHERE icone = 'moto')",
 ]
 
 
