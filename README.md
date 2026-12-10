@@ -97,8 +97,10 @@ Com a API rodando, abra **http://localhost:8000/docs** para testar as rotas pelo
 O dia é dividido de 30 em 30 minutos, dentro do horário daquele dia (`HORARIO_POR_DIA` em `config.py`):
 sexta das 18h30 às 22h, sábado das 7h às 16h e domingo das 10h às 15h. Os outros dias são fechados.
 Para cada horário, o código conta quantos carros já estariam sendo lavados durante o serviço escolhido.
-Se for menos que `CAPACIDADE` (2), o horário aparece. Um serviço de 60 min às 10:00 também "ocupa"
-10:30, então não aparece se 10:30 já estiver lotado. Mudou o horário no `config.py`? O app e o site
+Se for menos que `CAPACIDADE` (1 = um cliente por horário), o horário aparece. Um serviço de 60 min
+às 10:00 também "ocupa" 10:30, então não aparece se 10:30 já estiver ocupado.
+Se dois clientes tentam o mesmo horário no mesmo segundo, uma trava no banco (`travar_agenda`) deixa
+só o primeiro passar; o segundo recebe "Esse horário acabou de ser reservado por outro cliente". Mudou o horário no `config.py`? O app e o site
 mudam sozinhos (a agenda e o texto de funcionamento vêm da API).
 
 ### Botão de WhatsApp
@@ -137,6 +139,10 @@ Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê 
 - **Agenda:** a semana inteira, com o telefone de cada cliente (toque para chamar no WhatsApp com
   um lembrete pronto). Em cada carro: *Concluído* (escolhe Pix, dinheiro ou cartão), *Faltou* ou
   *Cancelar*. O botão *Encaixe* agenda para quem ligou ou chegou sem marcar.
+  *Alterar* troca dia, horário, serviço, nome, telefone ou placa (só mostra horários livres).
+  Cada carro mostra quando e por onde foi agendado ("Agendado em qua 09/12 às 22:26 pelo site")
+  e o **histórico**: alterações, concluído, faltou. Agendamentos antigos mostram
+  "Agendado antes do rastro existir".
 - **Financeiro:** recebido, a receber, carros lavados, ticket médio e faltas, por período, com
   totais por serviço, forma de pagamento e dia. Só conta como recebido o que foi marcado *Concluído*.
 - **Clientes:** todo mundo que tem conta ou já agendou, quanto gastou, lavagens, faltas e próxima visita.

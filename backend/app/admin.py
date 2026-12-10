@@ -5,6 +5,7 @@ Todas as rotas começam com /api/admin e só funcionam para quem está em telefo
 
   GET    /api/admin/agenda?inicio=AAAA-MM-DD&dias=7   -> agendamentos com telefone, preço e status
   POST   /api/admin/agendamentos                      -> encaixe (cliente ligou ou chegou na hora)
+  PUT    /api/admin/agendamentos/{id}                 -> altera dia, hora, serviço ou dados do cliente
   PATCH  /api/admin/agendamentos/{id}                 -> concluído (com pagamento), faltou ou volta a agendado
   DELETE /api/admin/agendamentos/{id}                 -> cancela
   GET    /api/admin/financeiro?inicio=...&fim=...     -> quanto entrou, quanto falta receber, por serviço...
@@ -26,7 +27,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from . import cupons, horarios
+from . import cupons, historico, horarios
 from .auth import admin_logado
 from .config import telefones_admin
 from .db import get_db
@@ -58,7 +59,20 @@ class ItemAgenda(BaseModel):
     status: Status
     forma_pagamento: FormaPagamento | None
     pagamento_previsto: FormaPagamento | None  # o que o cliente escolheu ao agendar
-    tem_conta: bool  # False = agendado pelo administrador (encaixe)
+    tem_conta: bool
+    criado_em: datetime | None  # rastro: quando foi agendado (hora de Brasília)
+    origem: str | None          # app, site ou painel
+    historico: list["Rastro"]   # tudo que aconteceu com o agendamento, do mais antigo ao mais novo  # False = agendado pelo administrador (encaixe)
+
+
+class Rastro(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    quando: datetime
+    texto: str
+
+
+ItemAgenda.model_rebuild()  # ItemAgenda usa Rastro, que foi definido depois dele
 
 
 def _item(a: Agendamento) -> ItemAgenda:
@@ -91,6 +105,7 @@ def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
     if servico is None:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
     inicio = dados.inicio.replace(tzinfo=None, second=0, microsecond=0)
+    horarios.travar_agenda(db)
     if inicio not in horarios_livres(db, inicio.date(), servico):
         raise HTTPException(status_code=409, detail="Esse horário não está livre")
     cupom = cupons.validar(db, dados.cupom, dados.cliente_telefone) if dados.cupom else None
@@ -109,11 +124,64 @@ def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
         desconto_centavos=desconto,
         cupom_codigo=cupom.codigo if cupom else None,
         pagamento_previsto=dados.pagamento,
+        criado_em=horarios.agora(),
+        origem="painel",
     )
     db.add(agendamento)
+    db.flush()
+    historico.registrar_criacao(db, agendamento)
     db.commit()
     db.refresh(agendamento)
     return _item(agendamento)
+
+
+class AlterarIn(BaseModel):
+    """Corrigir um agendamento: remarcar (dia/hora), trocar o serviço ou os dados do cliente."""
+
+    servico_id: int
+    inicio: datetime
+    cliente_nome: Nome
+    cliente_telefone: Telefone
+    placa: Placa
+
+
+@rotas.put("/agendamentos/{agendamento_id}", response_model=ItemAgenda)
+def alterar(agendamento_id: int, dados: AlterarIn, db: Session = Depends(get_db)):
+    a = _buscar(db, agendamento_id)
+    servico = db.get(Servico, dados.servico_id)
+    if servico is None:
+        raise HTTPException(status_code=404, detail="Serviço não encontrado")
+    inicio = dados.inicio.replace(tzinfo=None, second=0, microsecond=0)
+    mudou_horario = inicio != a.inicio or servico.id != a.servico_id
+    mudancas = []
+
+    if mudou_horario:
+        horarios.travar_agenda(db)
+        # O próprio agendamento não conta como "ocupando" a vaga dele.
+        if inicio not in horarios_livres(db, inicio.date(), servico, ignorar=a.id):
+            raise HTTPException(status_code=409, detail="Esse horário já está ocupado. Escolha outro.")
+        if inicio != a.inicio:
+            mudancas.append(f"remarcado de {historico.quando(a.inicio)} para {historico.quando(inicio)}")
+        if servico.id != a.servico_id:
+            mudancas.append(f"serviço trocado de {a.servico.nome} para {servico.nome}")
+            # Preço do serviço novo, com o mesmo cupom (se tiver).
+            cupom = db.scalar(select(Cupom).where(Cupom.codigo == a.cupom_codigo)) if a.cupom_codigo else None
+            desconto = cupons.calcular_desconto(cupom, servico.preco_centavos) if cupom else 0
+            a.preco_centavos, a.desconto_centavos = servico.preco_centavos - desconto, desconto
+        a.servico_id, a.servico, a.inicio = servico.id, servico, inicio
+        a.fim = inicio + timedelta(minutes=servico.duracao_minutos)
+
+    for campo, rotulo in (("cliente_nome", "nome"), ("cliente_telefone", "telefone"), ("placa", "placa")):
+        novo = getattr(dados, campo)
+        if novo != getattr(a, campo):
+            mudancas.append(f"{rotulo} de {getattr(a, campo)} para {novo}")
+            setattr(a, campo, novo)
+
+    if mudancas:
+        historico.registrar(db, a, "Alterado no painel: " + "; ".join(mudancas))
+    db.commit()
+    db.refresh(a)
+    return _item(a)
 
 
 class MudarStatusIn(BaseModel):
@@ -135,7 +203,14 @@ def mudar_status(agendamento_id: int, dados: MudarStatusIn, db: Session = Depend
         raise HTTPException(status_code=422, detail="Escolha como o cliente pagou.")
     agendamento.status = dados.status
     agendamento.forma_pagamento = dados.forma_pagamento if dados.status == "concluido" else None
+    texto = {
+        "concluido": f"Marcado como concluído (pagou com {NOMES_PAGAMENTO.get(dados.forma_pagamento or '', '?')})",
+        "faltou": "Marcado como faltou",
+        "agendado": "Voltou para agendado (desfeito)",
+    }[dados.status]
+    historico.registrar(db, agendamento, texto)
     db.commit()
+    db.refresh(agendamento)
     return _item(agendamento)
 
 

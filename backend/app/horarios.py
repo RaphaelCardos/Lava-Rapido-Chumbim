@@ -8,7 +8,7 @@ o horário está livre.
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import select
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .config import CAPACIDADE, FUSO, HORARIO_POR_DIA, INTERVALO_MINUTOS
@@ -31,7 +31,15 @@ def carros_ao_mesmo_tempo(agendamentos: list[Agendamento], inicio: datetime, fim
     )
 
 
-def horarios_livres(db: Session, dia: date, servico: Servico) -> list[datetime]:
+def travar_agenda(db: Session) -> None:
+    """Trava a agenda até o fim da transação (commit). Se dois clientes confirmarem o mesmo
+    horário no mesmo instante, o segundo espera o primeiro terminar e aí vê que o horário lotou."""
+    db.execute(text("SELECT pg_advisory_xact_lock(20261209)"))
+
+
+def horarios_livres(db: Session, dia: date, servico: Servico, ignorar: int | None = None) -> list[datetime]:
+    """Horários em que o serviço cabe. ignorar = id de um agendamento que está sendo remarcado
+    (ele não conta como ocupando a vaga dele mesmo)."""
     horario = HORARIO_POR_DIA.get(dia.weekday())
     if horario is None:  # dia fechado
         return []
@@ -45,6 +53,7 @@ def horarios_livres(db: Session, dia: date, servico: Servico) -> list[datetime]:
         select(Agendamento).where(
             Agendamento.inicio < fecha, Agendamento.fim > abre,
             Agendamento.status != "faltou",  # quem faltou não ocupa a vaga
+            Agendamento.id != (ignorar or 0),
         )
     ))
 

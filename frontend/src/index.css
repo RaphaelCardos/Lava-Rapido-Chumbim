@@ -458,6 +458,11 @@ img { display: block; }
 .resumo-valores s { font-size: .85rem; }
 
 /* ---------------- Painel do administrador ---------------- */
+.rastro { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; color: var(--suave); font-size: .78rem; }
+.rastro .link { font-size: .78rem; }
+.historico { margin: 0; padding: 10px 12px 10px 28px; display: flex; flex-direction: column; gap: 4px;
+  font-size: .82rem; background: var(--superficie-alta); border-radius: var(--raio-pequeno); }
+.alterar { border-color: var(--azul); margin-top: 6px; }
 .selo-cupom { margin-left: 6px; background: var(--ok-fundo); color: var(--ok); border-color: transparent; }
 .cupom { display: flex; flex-direction: column; gap: 6px; }
 .cupom.desativado { opacity: .7; border-style: dashed; }

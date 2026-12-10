@@ -152,6 +152,7 @@ export const agendar = (dados: {
   cliente_telefone?: string
   cupom?: string
   pagamento?: FormaPagamento
+  origem?: 'site' | 'app'
 }) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
 /** Confere o cupom antes de agendar (a API confere de novo na hora de agendar). */
@@ -168,6 +169,9 @@ export type FormaPagamento = 'dinheiro' | 'pix' | 'cartao'
 
 export interface ItemAgenda extends Agendamento {
   cliente_telefone: string
+  criado_em: string | null // rastro: quando foi agendado
+  origem: 'app' | 'site' | 'painel' | null
+  historico: { quando: string; texto: string }[]
   status: Status
   forma_pagamento: FormaPagamento | null
   tem_conta: boolean
@@ -238,6 +242,10 @@ export const admin = {
     cupom?: string
   }) =>
     chamar<ItemAgenda>('/api/admin/agendamentos', json('POST', dados)),
+  alterar: (
+    id: number,
+    dados: { servico_id: number; inicio: string; cliente_nome: string; cliente_telefone: string; placa: string },
+  ) => chamar<ItemAgenda>(`/api/admin/agendamentos/${id}`, json('PUT', dados)),
   mudarStatus: (id: number, status: Status, forma_pagamento: FormaPagamento | null = null) =>
     chamar<ItemAgenda>(`/api/admin/agendamentos/${id}`, json('PATCH', { status, forma_pagamento })),
   cancelar: (id: number) => chamar<void>(`/api/admin/agendamentos/${id}`, { method: 'DELETE' }),

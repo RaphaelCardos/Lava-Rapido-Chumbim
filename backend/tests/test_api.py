@@ -27,17 +27,16 @@ def test_horarios_do_dia(client):
     assert (livres(DOMINGO)[0], livres(DOMINGO)[-1]) == (f"{DOMINGO}T10:00:00", f"{DOMINGO}T14:30:00")
 
 
-def test_capacidade_lotada(client):
+def test_um_cliente_por_horario(client):
     assert agendar(client, 1, f"{SABADO}T09:00:00").status_code == 201
-    assert agendar(client, 1, f"{SABADO}T09:00:00", "XYZ1234").status_code == 201
-    assert agendar(client, 1, f"{SABADO}T09:00:00", "DEF5678").status_code == 409  # já tem 2 carros
+    outro = agendar(client, 1, f"{SABADO}T09:00:00", "XYZ1234")                    # mesmo dia e hora
+    assert outro.status_code == 409 and "outro cliente" in outro.json()["detail"]
     livres = client.get("/api/horarios", params={"servico_id": 1, "dia": SABADO}).json()
     assert f"{SABADO}T09:00:00" not in livres
 
 
 def test_servico_longo_nao_sobrepoe(client):
     agendar(client, 1, f"{SABADO}T10:30:00")
-    agendar(client, 1, f"{SABADO}T10:30:00", "XYZ1234")
     livres = client.get("/api/horarios", params={"servico_id": 2, "dia": SABADO}).json()  # 60 min
     assert f"{SABADO}T10:00:00" not in livres   # 10:00-11:00 bateria nas 10:30
     assert f"{SABADO}T11:00:00" in livres
@@ -209,8 +208,7 @@ def test_encaixe_pelo_admin(client, monkeypatch):
              "cliente_nome": "Pedro", "cliente_telefone": "(11) 97777-6666", "placa": "pqr1234"}
     r = client.post("/api/admin/agendamentos", json=dados, headers=adm)
     assert r.status_code == 201 and r.json()["tem_conta"] is False and r.json()["placa"] == "PQR1234"
-    client.post("/api/admin/agendamentos", json=dados, headers=adm)
-    assert client.post("/api/admin/agendamentos", json=dados, headers=adm).status_code == 409  # lotou
+    assert client.post("/api/admin/agendamentos", json=dados, headers=adm).status_code == 409  # já tem cliente
 
 
 def test_visitante_agenda_e_depois_cria_conta(client):
@@ -300,4 +298,39 @@ def test_cliente_escolhe_pagamento(client, monkeypatch):
     })
     assert ruim.status_code == 422
     assert "pix" in client.get("/api/loja").json()
+
+
+def test_admin_altera_e_rastro(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    ag = client.post("/api/agendamentos", json={
+        "servico_id": 1, "inicio": f"{SABADO}T09:00:00", "origem": "site",
+        "cliente_nome": "João", "cliente_telefone": "11988887777", "placa": "ABC1D23",
+    }).json()
+    agendar(client, 1, f"{SABADO}T11:00:00", "XYZ1234")  # outro cliente às 11h
+    url = f"/api/admin/agendamentos/{ag['id']}"
+    dados = {"servico_id": 1, "inicio": f"{SABADO}T09:00:00", "cliente_nome": "João",
+             "cliente_telefone": "11988887777", "placa": "ABC1D23"}
+
+    # Não deixa remarcar para um horário que já tem cliente
+    assert client.put(url, json={**dados, "inicio": f"{SABADO}T11:00:00"}, headers=adm).status_code == 409
+    # Mudar só a placa no mesmo horário funciona (não conta ele mesmo como ocupando)
+    r = client.put(url, json={**dados, "placa": "abc1d24"}, headers=adm)
+    assert r.status_code == 200 and r.json()["placa"] == "ABC1D24"
+    # Remarcar e trocar serviço: preço e fim mudam
+    r = client.put(url, json={**dados, "placa": "ABC1D24", "servico_id": 2, "inicio": f"{DOMINGO}T10:00:00"}, headers=adm).json()
+    assert (r["inicio"], r["fim"], r["preco_centavos"]) == (f"{DOMINGO}T10:00:00", f"{DOMINGO}T11:00:00", 7000)
+    # O horário antigo ficou livre
+    assert f"{SABADO}T09:00:00" in client.get("/api/horarios", params={"servico_id": 1, "dia": SABADO}).json()
+
+    client.patch(url, json={"status": "faltou"}, headers=adm)
+    item = client.get("/api/admin/agenda", params={"inicio": DOMINGO, "dias": 1}, headers=adm).json()[0]
+    assert item["origem"] == "site" and item["criado_em"] == "2027-01-04T07:00:00"  # relógio dos testes
+    textos = [h["texto"] for h in item["historico"]]
+    assert textos[0] == "Agendado pelo site para sáb 09/01 09:00"
+    assert textos[1] == "Alterado no painel: placa de ABC1D23 para ABC1D24"
+    assert "remarcado de sáb 09/01 09:00 para dom 10/01 10:00" in textos[2]
+    assert "serviço trocado de Lavagem simples para Lavagem completa" in textos[2]
+    assert textos[3] == "Marcado como faltou"
+    # Cancelar apaga o agendamento e o rastro junto
+    assert client.delete(url, headers=adm).status_code == 204
 

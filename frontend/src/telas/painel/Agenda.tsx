@@ -51,7 +51,10 @@ export function PainelAgenda() {
   }
 
   function trocar(atualizado: ItemAgenda) {
-    setItens((lista) => lista?.map((i) => (i.id === atualizado.id ? atualizado : i)) ?? null)
+    setItens(
+      (lista) =>
+        lista?.map((i) => (i.id === atualizado.id ? atualizado : i)).sort((a, b) => a.inicio.localeCompare(b.inicio)) ?? null,
+    )
   }
 
   const dias = Array.from({ length: 7 }, (_, i) => somarDias(semana, i))
@@ -163,6 +166,8 @@ function ItemDaAgenda({
 }) {
   const [escolhendoPagamento, setEscolhendoPagamento] = useState(false)
   const [ocupado, setOcupado] = useState(false)
+  const [alterando, setAlterando] = useState(false)
+  const [vendoHistorico, setVendoHistorico] = useState(false)
 
   async function fazer(acao: () => Promise<ItemAgenda | void>) {
     setOcupado(true)
@@ -226,6 +231,38 @@ function ItemDaAgenda({
             Vai pagar com <b className="texto">{nomeDoPagamento(i.pagamento_previsto)}</b>
           </p>
         )}
+        {/* Rastro: quando e por onde foi agendado */}
+        <p className="rastro">
+          <Icone nome="time-outline" tamanho={14} />
+          {i.criado_em
+            ? `Agendado ${quandoFoi(i.criado_em)} ${ORIGEM[i.origem ?? ''] ?? ''}`
+            : 'Agendado antes do rastro existir'}
+          {i.historico.length > 1 && (
+            <button type="button" className="link" onClick={() => setVendoHistorico((v) => !v)}>
+              {vendoHistorico ? 'esconder histórico' : `histórico (${i.historico.length})`}
+            </button>
+          )}
+        </p>
+        {vendoHistorico && (
+          <ol className="historico">
+            {i.historico.map((h, n) => (
+              <li key={n}>
+                <span className="suave">{quandoFoi(h.quando)}</span> {h.texto}
+              </li>
+            ))}
+          </ol>
+        )}
+
+        {alterando && (
+          <FormAlterar
+            item={i}
+            onPronto={(novo) => {
+              setAlterando(false)
+              onMudou(novo)
+            }}
+            onCancelar={() => setAlterando(false)}
+          />
+        )}
 
         <div className="item-agenda-acoes">
           {i.status === 'agendado' && !escolhendoPagamento && (
@@ -240,6 +277,9 @@ function ItemDaAgenda({
                 onClick={() => fazer(() => admin.mudarStatus(i.id, 'faltou'))}
               >
                 <Icone nome="person-remove-outline" tamanho={16} /> Faltou
+              </button>
+              <button type="button" className="acao" disabled={ocupado || alterando} onClick={() => setAlterando(true)}>
+                <Icone nome="create-outline" tamanho={16} /> Alterar
               </button>
               <button type="button" className="acao acao-perigo" disabled={ocupado} onClick={cancelar}>
                 <Icone nome="close-circle-outline" tamanho={16} /> Cancelar
@@ -278,9 +318,172 @@ function ItemDaAgenda({
               <Icone nome="arrow-undo-outline" tamanho={16} /> Desfazer
             </button>
           )}
+          {i.status !== 'agendado' && !alterando && (
+            <button type="button" className="acao" disabled={ocupado} onClick={() => setAlterando(true)}>
+              <Icone nome="create-outline" tamanho={16} /> Alterar
+            </button>
+          )}
         </div>
       </div>
     </article>
+  )
+}
+
+const ORIGEM: Record<string, string> = { app: 'pelo app', site: 'pelo site', painel: 'no painel (encaixe)' }
+
+/** "2026-12-08T21:15:00" -> "em ter 08/12 às 21:15" */
+function quandoFoi(iso: string) {
+  const dia = iso.slice(0, 10)
+  return `em ${diaDaSemanaCurto(dia).toLowerCase()} ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora(iso)}`
+}
+
+/** Corrigir um agendamento feito errado: outro dia/hora, outro serviço ou dados do cliente. */
+function FormAlterar({ item: i, onPronto, onCancelar }: {
+  item: ItemAgenda
+  onPronto: (i: ItemAgenda) => void
+  onCancelar: () => void
+}) {
+  const diaOriginal = i.inicio.slice(0, 10)
+  const [servicos, setServicos] = useState<Servico[]>([i.servico])
+  const [servicoId, setServicoId] = useState(i.servico.id)
+  const [dia, setDia] = useState(diaOriginal)
+  const [livres, setLivres] = useState<string[] | null>(null)
+  const [horario, setHorario] = useState(i.inicio.slice(0, 19))
+  const [dados, setDados] = useState({
+    nome: i.cliente_nome,
+    telefone: mascaraTelefone(i.cliente_telefone),
+    placa: i.placa,
+  })
+  const [erro, setErro] = useState('')
+  const [enviando, setEnviando] = useState(false)
+
+  useEffect(() => {
+    listarServicos()
+      .then((lista) => setServicos(lista.some((s) => s.id === i.servico.id) ? lista : [i.servico, ...lista]))
+      .catch(() => {})
+  }, [i.servico])
+
+  // Horários livres do dia e serviço escolhidos. O horário atual dele também vale (ele mesmo ocupa).
+  useEffect(() => {
+    let ativo = true
+    listarHorarios(servicoId, dia)
+      .then((lista) => {
+        if (!ativo) return
+        const comOAtual = dia === diaOriginal ? [...new Set([...lista, i.inicio.slice(0, 19)])].sort() : lista
+        setLivres(comOAtual)
+      })
+      .catch((e: Error) => ativo && setErro(e.message))
+    return () => {
+      ativo = false
+    }
+  }, [servicoId, dia, diaOriginal, i.inicio])
+
+  const erros = {
+    nome: dados.nome.trim().length < 2 ? 'Escreva o nome.' : '',
+    telefone: telefoneValido(dados.telefone) ? '' : 'Ex.: (28) 99876-5432',
+    placa: placaValida(dados.placa) ? '' : 'Ex.: ABC1D23',
+  }
+  const horarioValido = !!livres?.includes(horario)
+
+  async function salvar(e: FormEvent) {
+    e.preventDefault()
+    if (!horarioValido || erros.nome || erros.telefone || erros.placa) return
+    setEnviando(true)
+    setErro('')
+    try {
+      onPronto(
+        await admin.alterar(i.id, {
+          servico_id: servicoId,
+          inicio: horario,
+          cliente_nome: dados.nome.trim(),
+          cliente_telefone: dados.telefone,
+          placa: dados.placa,
+        }),
+      )
+    } catch (e) {
+      setErro((e as Error).message)
+      setEnviando(false)
+    }
+  }
+
+  return (
+    <form className="cartao pilha alterar" onSubmit={salvar} noValidate>
+      <h3>Alterar agendamento</h3>
+      {erro && <MensagemErro texto={erro} />}
+      <div className="pilha-pequena">
+        <span className="campo-rotulo">Serviço</span>
+        <div className="escolhas">
+          {servicos.map((s) => (
+            <button
+              key={s.id}
+              type="button"
+              className="escolha"
+              aria-pressed={servicoId === s.id}
+              onClick={() => {
+                setServicoId(s.id)
+                setLivres(null)
+              }}
+            >
+              {s.nome}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Campo
+        rotulo="Dia"
+        type="date"
+        value={dia}
+        onChange={(e) => {
+          if (!e.target.value) return
+          setDia(e.target.value)
+          setLivres(null)
+        }}
+      />
+      <div className="pilha-pequena">
+        <span className="campo-rotulo">Horário</span>
+        {livres === null ? (
+          <Carregando texto="Vendo horários livres…" />
+        ) : livres.length === 0 ? (
+          <p className="suave">Nenhum horário livre nesse dia (ou a loja não abre).</p>
+        ) : (
+          <div className="escolhas">
+            {livres.map((h) => (
+              <button key={h} type="button" className="escolha" aria-pressed={horario === h} onClick={() => setHorario(h)}>
+                {hora(h)}
+              </button>
+            ))}
+          </div>
+        )}
+        {livres !== null && !horarioValido && livres.length > 0 && <p className="campo-erro">Escolha o horário.</p>}
+      </div>
+      <Campo
+        rotulo="Nome do cliente"
+        icone="person-outline"
+        value={dados.nome}
+        onChange={(e) => setDados({ ...dados, nome: e.target.value })}
+        erro={erros.nome}
+      />
+      <Campo
+        rotulo="Telefone / WhatsApp"
+        icone="call-outline"
+        inputMode="tel"
+        value={dados.telefone}
+        onChange={(e) => setDados({ ...dados, telefone: mascaraTelefone(e.target.value) })}
+        erro={erros.telefone}
+      />
+      <Campo
+        rotulo="Placa"
+        icone="car-outline"
+        className="placa-input"
+        value={dados.placa}
+        onChange={(e) => setDados({ ...dados, placa: limparPlaca(e.target.value) })}
+        erro={erros.placa}
+      />
+      <div className="servico-form-acoes">
+        <Botao tipo="submit" texto="Salvar alteração" icone="save-outline" carregando={enviando} desativado={!horarioValido} />
+        <Botao texto="Cancelar" variante="contorno" onClick={onCancelar} />
+      </div>
+    </form>
   )
 }
 

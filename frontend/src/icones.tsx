@@ -27,6 +27,7 @@ import {
   colorWandOutline,
   constructOutline,
   copyOutline,
+  createOutline,
   diamondOutline,
   eyeOffOutline,
   eyeOutline,
@@ -67,12 +68,13 @@ const ICONES: Record<string, string> = {
   brushOutline, calendar, calendarClearOutline, calendarOutline, callOutline, carOutline,
   carSportOutline, cardOutline, cashOutline, checkmark, checkmarkCircleOutline, chevronBack,
   chevronDown, chevronForward, chevronUp, closeCircleOutline, colorWandOutline, constructOutline,
-  copyOutline, diamondOutline, eyeOffOutline, eyeOutline, flashOutline, home, leafOutline,
-  lockClosedOutline, logInOutline, logOutOutline, logoWhatsapp, moonOutline, partlySunnyOutline,
-  peopleOutline, personCircle, personOutline, personRemoveOutline, phonePortraitOutline,
-  pricetagOutline, pricetagsOutline, qrCodeOutline, saveOutline, searchOutline,
-  shieldCheckmarkOutline, snowOutline, sparklesOutline, starOutline, statsChartOutline,
-  sunnyOutline, thumbsUpOutline, timeOutline, walletOutline, water, waterOutline,
+  copyOutline, createOutline, diamondOutline, eyeOffOutline, eyeOutline, flashOutline, home,
+  leafOutline, lockClosedOutline, logInOutline, logOutOutline, logoWhatsapp, moonOutline,
+  partlySunnyOutline, peopleOutline, personCircle, personOutline, personRemoveOutline,
+  phonePortraitOutline, pricetagOutline, pricetagsOutline, qrCodeOutline, saveOutline,
+  searchOutline, shieldCheckmarkOutline, snowOutline, sparklesOutline, starOutline,
+  statsChartOutline, sunnyOutline, thumbsUpOutline, timeOutline, walletOutline, water,
+  waterOutline,
 }
 
 /** "car-sport-outline" (nome usado no app e no banco) -> "carSportOutline" (nome no pacote ionicons). */

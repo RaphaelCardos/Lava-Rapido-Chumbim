@@ -160,6 +160,7 @@ export const agendar = (dados: {
   placa?: string
   cupom?: string
   pagamento?: FormaPagamento
+  origem?: 'app'
 }) =>
   chamar<Agendamento>('/api/agendamentos', json('POST', dados))
 /** Confere o cupom antes de agendar (a API confere de novo na hora de agendar). */

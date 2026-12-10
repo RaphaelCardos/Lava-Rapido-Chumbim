@@ -174,7 +174,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
       const pedido = visitante
         ? { cliente_nome: visitante.nome.trim(), cliente_telefone: visitante.telefone }
         : {}
-      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento, ...pedido })
+      const feito = await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento, origem: 'site', ...pedido })
       localStorage.setItem(CHAVE_PAGAMENTO, pagamento)
       if (visitante) localStorage.setItem(CHAVE_VISITANTE, JSON.stringify({ ...visitante, placa }))
       setConfirmado(feito)

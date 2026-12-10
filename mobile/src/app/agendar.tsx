@@ -150,7 +150,7 @@ export default function Agendar() {
     setErro('')
     setEnviando(true)
     try {
-      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento }))
+      setConfirmado(await agendar({ servico_id: servico.id, inicio: horario, placa, cupom: cupom?.codigo, pagamento, origem: 'app' }))
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
       setErro((e as Error).message)

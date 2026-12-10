@@ -66,7 +66,7 @@ HORARIO_POR_DIA = {
     6: (time(10, 0), time(15, 0)),   # domingo, das 10h às 15h
 }
 INTERVALO_MINUTOS = 30         # de quanto em quanto tempo começa um horário
-CAPACIDADE = 2                 # quantos carros podem ser lavados ao mesmo tempo
+CAPACIDADE = 1                 # quantos carros podem ser lavados ao mesmo tempo (1 = um cliente por horário)
 
 # Serviços cadastrados na primeira vez que a API sobe. Depois disso, valem os do banco
 # (dá para mudar preço, descrição ou ícone direto na tabela "servicos").

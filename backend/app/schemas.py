@@ -114,6 +114,7 @@ class AgendamentoIn(BaseModel):
     placa: Placa | None = None
     cupom: str | None = Field(default=None, max_length=30)  # código do cupom de desconto (opcional)
     pagamento: FormaPagamento | None = None  # como vai pagar no local (o app e o site pedem)
+    origem: Literal["app", "site"] | None = None  # por onde foi agendado (fica no rastro do painel)
 
 
 class AgendamentoOut(BaseModel):

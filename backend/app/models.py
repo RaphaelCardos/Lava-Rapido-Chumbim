@@ -70,11 +70,16 @@ class Agendamento(Base):
     forma_pagamento: Mapped[str | None] = mapped_column(String(20))  # dinheiro, pix ou cartao
     # Como o cliente disse que vai pagar (pix, dinheiro ou cartao). O que valeu mesmo fica em forma_pagamento.
     pagamento_previsto: Mapped[str | None] = mapped_column(String(20))
+    # Rastro: quando e por onde foi agendado (app, site ou painel). Hora de Brasília.
+    criado_em: Mapped[datetime | None] = mapped_column(DateTime)
+    origem: Mapped[str | None] = mapped_column(String(10))
     # Cupom usado (se houver). preco_centavos acima já é o valor com o desconto.
     cupom_codigo: Mapped[str | None] = mapped_column(String(30), index=True)
     desconto_centavos: Mapped[int] = mapped_column(default=0)
 
     servico: Mapped[Servico] = relationship()
+    # passive_deletes: ao apagar o agendamento, o banco apaga o histórico junto (ON DELETE CASCADE).
+    historico: Mapped[list["Historico"]] = relationship(order_by="Historico.id", passive_deletes=True)
 
     @property
     def tem_conta(self) -> bool:
@@ -95,4 +100,15 @@ class Cupom(Base):
     uma_vez_por_cliente: Mapped[bool] = mapped_column(default=True)
     ativo: Mapped[bool] = mapped_column(default=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class Historico(Base):
+    """Rastro de cada agendamento: criado, remarcado, dados trocados, concluído, faltou..."""
+
+    __tablename__ = "historico"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    agendamento_id: Mapped[int] = mapped_column(ForeignKey("agendamentos.id", ondelete="CASCADE"), index=True)
+    quando: Mapped[datetime] = mapped_column(DateTime)  # hora de Brasília
+    texto: Mapped[str] = mapped_column(String(300))
 

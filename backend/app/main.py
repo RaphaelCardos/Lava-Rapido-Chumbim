@@ -30,7 +30,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
 
-from . import admin, config, cupons, horarios
+from . import admin, config, cupons, historico, horarios
 from .auth import cliente_logado, cliente_opcional, criar_sessao, gerar_hash, senha_confere
 from .db import get_db
 from .horarios import horarios_livres
@@ -251,8 +251,10 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         raise HTTPException(status_code=422, detail="Informe nome, telefone e placa (ou entre na sua conta).")
 
     # Nunca confie no app: confere de novo se o horário ainda está livre.
+    # A trava faz dois pedidos para o mesmo horário esperarem um pelo outro: só o primeiro consegue.
+    horarios.travar_agenda(db)
     if inicio not in horarios_livres(db, inicio.date(), servico):
-        raise HTTPException(status_code=409, detail="Esse horário não está mais disponível")
+        raise HTTPException(status_code=409, detail="Esse horário acabou de ser reservado por outro cliente. Escolha outro.")
 
     cupom = cupons.validar(db, dados.cupom, telefone) if dados.cupom else None
     desconto = cupons.calcular_desconto(cupom, servico.preco_centavos) if cupom else 0
@@ -269,8 +271,12 @@ def criar_agendamento(dados: AgendamentoIn, cliente: Cliente | None = Depends(cl
         desconto_centavos=desconto,
         cupom_codigo=cupom.codigo if cupom else None,
         pagamento_previsto=dados.pagamento,
+        criado_em=horarios.agora(),
+        origem=dados.origem,
     )
     db.add(agendamento)
+    db.flush()  # gera o id, para o histórico
+    historico.registrar_criacao(db, agendamento)
     db.commit()
     db.refresh(agendamento)
     return agendamento
