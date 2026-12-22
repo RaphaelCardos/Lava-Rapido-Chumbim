@@ -24,7 +24,7 @@ function temaDe(preferencia: PreferenciaTema): Tema {
 function aplicar() {
   const tema = temaDe(lerPreferencia())
   document.documentElement.dataset.tema = tema
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'claro' ? '#f3f7fa' : '#000000')
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', tema === 'claro' ? '#f2f1ee' : '#0e0f12')
   avisos.forEach((avisar) => avisar())
 }
 
@@ -34,6 +34,10 @@ aplicar()
 
 export function escolherTema(preferencia: PreferenciaTema) {
   localStorage.setItem(CHAVE, preferencia)
+  // Durante a troca, as cores mudam suavemente (classe "trocando-tema" no index.css).
+  const html = document.documentElement
+  html.classList.add('trocando-tema')
+  setTimeout(() => html.classList.remove('trocando-tema'), 450)
   aplicar()
 }
 

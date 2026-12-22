@@ -99,8 +99,26 @@ def texto_funcionamento() -> str:
     return " · ".join(partes)
 
 
+def situacao_agora() -> tuple[bool, str]:
+    """(aberto?, texto curto) para o selo do topo do site. Ex.: "Aberto · até 22h" ou "Fechado · abre sex 18h30"."""
+    agora = horarios.agora()
+    hoje = config.HORARIO_POR_DIA.get(agora.weekday())
+    if hoje and hoje[0] <= agora.time() < hoje[1]:
+        return True, f"Aberto agora · até {_hora(hoje[1])}"
+    for n in range(8):  # próximo horário de abrir (hoje mais tarde ou nos próximos dias)
+        dia = (agora.weekday() + n) % 7
+        if dia in config.HORARIO_POR_DIA:
+            abre = config.HORARIO_POR_DIA[dia][0]
+            if n == 0 and agora.time() >= abre:
+                continue
+            quando = "hoje" if n == 0 else "amanhã" if n == 1 else DIAS[dia][:3]
+            return False, f"Fechado · abre {quando} {_hora(abre)}"
+    return False, "Fechado"
+
+
 @app.get("/api/loja", response_model=LojaOut)
 def dados_da_loja():
+    aberto, situacao = situacao_agora()
     return LojaOut(
         nome=config.NOME_DA_LOJA,
         slogan=config.SLOGAN,
@@ -108,6 +126,10 @@ def dados_da_loja():
         pagamento=config.FORMAS_DE_PAGAMENTO,
         whatsapp="".join(c for c in config.WHATSAPP if c.isdigit()),
         pix=config.PIX_CHAVE.strip(),
+        endereco=config.ENDERECO.strip(),
+        capacidade=config.CAPACIDADE,
+        aberto=aberto,
+        situacao=situacao,
     )
 
 

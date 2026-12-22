@@ -1,13 +1,15 @@
-// Início: saudação, próximo agendamento e serviços (tudo vindo da API).
+// Início: herói com saudação, próximo agendamento, serviços e onde estamos (tudo vindo da API).
 import { useCallback, useEffect, useState } from 'react'
 
 import { listarServicos, meusAgendamentos, type Agendamento, type Servico } from '../api'
-import { BotaoWhatsApp, CartaoAgendamento, Carregando, MensagemErro, TituloSecao } from '../componentes'
-import { reais, saudacao } from '../formatar'
+import { BotaoWhatsApp, CartaoAgendamento, Carregando, MensagemErro } from '../componentes'
+import { saudacao } from '../formatar'
 import { Icone } from '../icones'
 import { useLoja } from '../loja'
 import { navegar } from '../rotas'
+import { nivelDoServico } from '../servicos'
 import { useSessao } from '../sessao'
+import { CartaoServico, Heroi, OndeEstamos, TituloEtapa } from '../vitrine'
 
 export function Inicio() {
   const { cliente } = useSessao()
@@ -39,75 +41,53 @@ export function Inicio() {
 
   const agendar = (s?: Servico) => navegar(s ? `/agendar?servico=${s.id}` : '/agendar')
 
+  const duracaoMaxima = Math.max(1, ...(servicos ?? []).map((s) => s.duracao_minutos))
   return (
-    <main className="conteudo pilha-grande">
-      <section className="boas-vindas">
-        <div>
-          <h1>
-            {saudacao()}, {cliente?.nome.split(' ')[0]}!
-          </h1>
-          {loja && <p className="gelo">{loja.slogan}.</p>}
-        </div>
-        <button type="button" className="botao-agendar" onClick={() => agendar()}>
-          <Icone nome="calendar-outline" />
-          <span>Agendar horário</span>
-          <Icone nome="arrow-forward" />
+    <>
+      <Heroi etiqueta={`${saudacao()}, ${cliente?.nome.split(' ')[0]}!`} subtitulo={loja ? `${loja.slogan}. Reserve o box e chegue na hora, sem fila.` : undefined}>
+        <button type="button" className="botao-pista heroi-acao" onClick={() => agendar()}>
+          Reservar box <Icone nome="arrow-forward" tamanho={18} />
         </button>
-      </section>
+      </Heroi>
+      <main className="conteudo pilha-grande">
+        {erro && <MensagemErro texto={erro} onTentarDeNovo={carregar} />}
 
-      {erro && <MensagemErro texto={erro} onTentarDeNovo={carregar} />}
-
-      {proximo && (
-        <section className="pilha">
-          <TituloSecao>Seu próximo horário</TituloSecao>
-          <button type="button" className="sem-estilo" onClick={() => navegar('/horarios')}>
-            <CartaoAgendamento agendamento={proximo} destaque />
-          </button>
-        </section>
-      )}
-
-      <section className="pilha">
-        <TituloSecao>Serviços</TituloSecao>
-        {servicos === null && !erro && <Carregando texto="Carregando serviços…" />}
-        <div className="grade-servicos">
-          {servicos?.map((s) => (
-            <button key={s.id} type="button" className="servico" onClick={() => agendar(s)}>
-              <span className="servico-icone">
-                <Icone nome={s.icone} tamanho={26} />
-              </span>
-              <span className="servico-textos">
-                <b>{s.nome}</b>
-                {s.descricao && <span className="suave">{s.descricao}</span>}
-                <span className="servico-duracao">
-                  <Icone nome="time-outline" tamanho={13} /> {s.duracao_minutos} min
-                </span>
-              </span>
-              <span className="servico-preco">
-                <b>{reais(s.preco_centavos)}</b>
-                <span className="link">Agendar</span>
-              </span>
+        {proximo && (
+          <section className="pilha revelar">
+            <TituloEtapa numero={1}>Seu próximo horário</TituloEtapa>
+            <button type="button" className="sem-estilo" onClick={() => navegar('/horarios')}>
+              <CartaoAgendamento agendamento={proximo} destaque />
             </button>
-          ))}
-        </div>
-      </section>
+          </section>
+        )}
 
-      {loja && (
-        <section className="info-loja">
-          <Icone nome="time-outline" tamanho={22} />
-          <div>
-            <b>{loja.funcionamento}</b>
-            <p className="suave">{loja.pagamento}</p>
+        <section className="pilha revelar">
+          <TituloEtapa numero={proximo ? 2 : 1}>Serviços</TituloEtapa>
+          {servicos === null && !erro && <Carregando texto="Carregando serviços…" />}
+          <div className="grade-cartoes">
+            {servicos?.map((s) => (
+              <CartaoServico
+                key={s.id}
+                servico={s}
+                nivel={nivelDoServico(s, servicos)}
+                duracaoMaxima={duracaoMaxima}
+                rotuloAcao="Agendar"
+                onClick={() => agendar(s)}
+              />
+            ))}
           </div>
         </section>
-      )}
 
-      {/* WhatsApp: some sozinho se a loja não tiver número */}
-      {loja?.whatsapp && (
-        <section className="pilha">
-          <TituloSecao>Dúvidas?</TituloSecao>
-          <BotaoWhatsApp mensagem={`Olá! Sou ${cliente?.nome ?? 'cliente'} e tenho uma dúvida.`} />
-        </section>
-      )}
-    </main>
+        <OndeEstamos />
+
+        {/* WhatsApp: some sozinho se a loja não tiver número */}
+        {loja?.whatsapp && (
+          <section className="pilha revelar">
+            <TituloEtapa numero={proximo ? 3 : 2}>Dúvidas?</TituloEtapa>
+            <BotaoWhatsApp mensagem={`Olá! Sou ${cliente?.nome ?? 'cliente'} e tenho uma dúvida.`} />
+          </section>
+        )}
+      </main>
+    </>
   )
 }

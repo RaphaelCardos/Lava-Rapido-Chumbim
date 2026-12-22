@@ -16,6 +16,10 @@ export interface Loja {
   pagamento: string
   whatsapp: string // só números, ex.: "5511987654321" ("" = loja sem WhatsApp)
   pix: string // chave Pix da loja ("" = não mostra)
+  endereco: string // "" = esconde "Onde estamos"
+  capacidade: number // carros ao mesmo tempo
+  aberto: boolean // aberto agora?
+  situacao: string // ex.: "Aberto agora · até 22h"
 }
 
 export interface Servico {

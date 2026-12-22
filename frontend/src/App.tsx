@@ -1,8 +1,9 @@
-// O site inteiro: abertura -> (sem login) entrar/criar conta -> (com login) início, agendar,
+// O site inteiro: abertura -> (sem login) vitrine para agendar sem cadastro, entrar ou criar conta
+// -> (com login) início, agendar,
 // meus horários e perfil. É o mesmo fluxo do app de celular (pasta mobile/).
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 
-import { BotaoTema, Rodape } from './componentes'
+import { Rodape } from './componentes'
 import { Icone } from './icones'
 import { navegar, useRota } from './rotas'
 import { useSessao } from './sessao'
@@ -13,6 +14,7 @@ import { Inicio } from './telas/Inicio'
 import { MeusHorarios } from './telas/MeusHorarios'
 import { Perfil } from './telas/Perfil'
 import { Painel } from './telas/painel/Painel'
+import { Heroi, OndeEstamos, Topo } from './vitrine'
 
 // A abertura aparece uma vez por visita (não a cada recarregar a página).
 const CHAVE_ABERTURA = 'lavajato.abertura-vista'
@@ -44,33 +46,40 @@ export default function App() {
   if (mostrarAbertura) return <Abertura onFim={fimDaAbertura} />
   if (!carregado) return <div className="tela-preta" />
 
-  // Sem login: entrar, criar conta ou agendar sem cadastro.
+  // Sem login: a vitrine (herói + agendar sem cadastro + onde estamos), entrar ou criar conta.
   if (!cliente) {
-    if (rota.caminho === '/agendar')
-      return (
-        <div className="app sem-abas">
-          <header className="topo">
-            <div className="conteudo topo-linha">
-              <a href="#/entrar" className="topo-logo" aria-label="Voltar para o login">
-                <img src="/logo-principal.jpg" alt="Lava Jato do Chumbinho" width={1200} height={684} />
-              </a>
-              <a href="#/entrar" className="topo-entrar">
-                Entrar
-              </a>
-            </div>
-          </header>
+    if (rota.caminho === '/entrar' || rota.caminho === '/cadastro')
+      return <Entrar modo={rota.caminho === '/cadastro' ? 'cadastro' : 'entrar'} />
+    if (rota.caminho !== '/agendar') return <Redirecionar para="/agendar" />
+    return (
+      <div className="app sem-abas">
+        <Topo inicio="#/agendar">
+          <a href="#/entrar" className="topo-entrar">
+            Entrar
+          </a>
+        </Topo>
+        <Heroi etiqueta="Pit stop para o seu carro" />
+        <main className="conteudo vitrine-corpo">
           <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />
-          <Rodape />
-        </div>
-      )
-    if (rota.caminho !== '/entrar' && rota.caminho !== '/cadastro') return <Redirecionar para="/entrar" />
-    return <Entrar modo={rota.caminho === '/cadastro' ? 'cadastro' : 'entrar'} />
+          <OndeEstamos />
+        </main>
+        <Rodape />
+      </div>
+    )
   }
 
   // Com login: telas de entrar/criar conta (ou endereço desconhecido) levam ao início.
   const telas: Record<string, () => ReactNode> = {
     '/inicio': () => <Inicio />,
-    '/agendar': () => <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />,
+    '/agendar': () => (
+      <main className="conteudo pilha-grande">
+        <div className="titulo-pagina">
+          <span className="etiqueta">Reserva de box</span>
+          <h1 className="titulo-italico">Agendar lavagem</h1>
+        </div>
+        <Agendar key={rota.params.toString()} servicoInicial={rota.params.get('servico')} />
+      </main>
+    ),
     '/horarios': () => <MeusHorarios />,
     '/perfil': () => <Perfil />,
     ...(cliente.admin ? { '/painel': () => <Painel aba={rota.params.get('aba')} /> } : {}),
@@ -79,27 +88,20 @@ export default function App() {
   const tela = telas[rota.caminho]
   if (!tela) return <Redirecionar para="/inicio" />
 
-  const naAgenda = rota.caminho === '/agendar'
   return (
-    <div className={`app ${naAgenda ? 'sem-abas' : ''}`}>
-      <header className="topo">
-        <div className="conteudo topo-linha">
-          <a href="#/inicio" className="topo-logo" aria-label="Início">
-            <img src="/logo-principal.jpg" alt="Lava Jato do Chumbinho" width={1200} height={684} />
-          </a>
-          <nav className="topo-menu" aria-label="Menu principal">
-            {abas.map((aba) => (
-              <a key={aba.caminho} href={`#${aba.caminho}`} aria-current={rota.caminho === aba.caminho ? 'page' : undefined}>
-                {aba.texto}
-              </a>
-            ))}
-            <a href="#/agendar" className="topo-agendar">
-              Agendar
+    <div className="app">
+      <Topo inicio="#/inicio">
+        <nav className="topo-menu" aria-label="Menu principal">
+          {abas.map((aba) => (
+            <a key={aba.caminho} href={`#${aba.caminho}`} aria-current={rota.caminho === aba.caminho ? 'page' : undefined}>
+              {aba.texto}
             </a>
-          </nav>
-          <BotaoTema />
-        </div>
-      </header>
+          ))}
+          <a href="#/agendar" className="topo-agendar">
+            Agendar
+          </a>
+        </nav>
+      </Topo>
 
       {tela()}
       <Rodape />

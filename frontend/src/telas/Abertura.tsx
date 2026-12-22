@@ -1,9 +1,10 @@
-// Abertura animada, no estilo da Netflix (a mesma do app):
-//   tela preta -> o logo surge crescendo -> um brilho passa por cima -> o logo "voa" para a câmera.
+// Abertura animada, estilo "largada": o carro neon se desenha, os faróis acendem,
+// o nome aparece e tudo "acelera" para fora da tela.
 // A animação em si está no index.css (procure por "Abertura"). Clicar ou apertar uma tecla pula.
 import { useEffect } from 'react'
 
 import { useLoja } from '../loja'
+import { CarroNeon } from '../vitrine'
 
 const DURACAO_MS = 2900
 
@@ -25,10 +26,8 @@ export function Abertura({ onFim }: { onFim: () => void }) {
   return (
     <div className="abertura" onClick={onFim} role="presentation">
       <div className="abertura-palco">
-        <div className="abertura-logo">
-          <img src="/logo-principal.jpg" alt="Lava Jato do Chumbinho" width={1200} height={684} />
-          <span className="abertura-brilho" />
-        </div>
+        <CarroNeon />
+        <p className="abertura-nome titulo-neon">Lava Jato</p>
         <span className="abertura-linha" />
       </div>
       <button type="button" className="abertura-pular" onClick={onFim}>

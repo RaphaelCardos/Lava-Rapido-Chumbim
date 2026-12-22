@@ -41,6 +41,9 @@ WHATSAPP = "5528999816819"
 # Chave Pix da loja (telefone, e-mail, CPF/CNPJ ou chave aleatória). Quem escolher "Pix" ao agendar
 # vê a chave para copiar. Vazio = não mostra (o cliente paga no local do mesmo jeito).
 PIX_CHAVE = ""
+# Endereço da loja: aparece no site em "Onde estamos" e vira o link "Como chegar" (Google Maps).
+# Coloque bairro e cidade para o mapa achar certo. Vazio = esconde essa parte do site.
+ENDERECO = "Rua Belando Natti, 132"
 
 # Fuso da loja. O servidor do Render usa o horário de Londres (UTC); sem isso,
 # às 18h daqui ele acharia que já são 21h e esconderia os horários da noite.

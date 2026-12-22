@@ -1,7 +1,7 @@
 // Login (telefone + senha) e Criar conta, numa tela só com duas "abas".
 import { useState, type FormEvent } from 'react'
 
-import { Botao, BotaoTema, BotaoWhatsApp, Campo, Logo, MensagemErro, Rodape } from '../componentes'
+import { Botao, BotaoWhatsApp, Campo, MensagemErro, Rodape } from '../componentes'
 import { AVISO_SERVIDOR_ACORDANDO, useDemorando } from '../demora'
 import {
   limparPlaca,
@@ -14,6 +14,7 @@ import {
 import { useLoja } from '../loja'
 import { navegar } from '../rotas'
 import { useSessao } from '../sessao'
+import { CarroNeon, Topo } from '../vitrine'
 
 export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
   const { entrar, cadastrar } = useSessao()
@@ -56,13 +57,26 @@ export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
   }
 
   return (
-    <main className="tela-entrar">
-      <div className="entrar-tema">
-        <BotaoTema />
-      </div>
-      <div className="entrar-caixa">
-        <Logo largura={440} />
-        {loja && <p className="entrar-funcionamento">{loja.funcionamento}</p>}
+    <div className="app sem-abas">
+      <Topo inicio="#/agendar">
+        <a href="#/agendar" className="topo-entrar">
+          Agendar
+        </a>
+      </Topo>
+      <main className="conteudo tela-entrar">
+        <div className="entrar-lado">
+          <span className="etiqueta">Pit stop para o seu carro</span>
+          <h1 className="titulo-neon">
+            Lava
+            <br />
+            Jato
+          </h1>
+          {loja && <p className="heroi-sub">{loja.funcionamento}</p>}
+          <CarroNeon />
+        </div>
+        <div className="box-reserva entrar-caixa revelar">
+          <span className="parafuso esquerdo" aria-hidden="true" />
+          <span className="parafuso direito" aria-hidden="true" />
 
         <div className="entrar-abas" role="tablist">
           <button type="button" role="tab" aria-selected={!cadastro} onClick={() => trocarModo('entrar')}>
@@ -134,8 +148,9 @@ export function Entrar({ modo }: { modo: 'entrar' | 'cadastro' }) {
         </div>
         <Botao texto="Agendar sem cadastro" icone="calendar-outline" variante="contorno" onClick={() => navegar('/agendar')} />
         <BotaoWhatsApp discreto texto="Dúvidas? Fale com a gente no WhatsApp" mensagem="Olá! Tenho uma dúvida sobre o lava jato." />
-        <Rodape />
-      </div>
-    </main>
+        </div>
+      </main>
+      <Rodape />
+    </div>
   )
 }

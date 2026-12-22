@@ -11,25 +11,19 @@ import { escolherTema, useTema, type PreferenciaTema } from './tema'
 // Ano de agora (calculado quando o site abre).
 const ANO = new Date().getFullYear()
 
-/** Direitos autorais no pé de todas as telas. O ano muda sozinho. */
+/** Pé de todas as telas: faixa zebrada (amarelo e preto), horário da loja e direitos autorais. */
 export function Rodape() {
+  const loja = useLoja()
   return (
     <footer className="rodape">
-      © {ANO} Raphael Cardoso. Todos os direitos reservados.
+      <div className="faixa-zebrada" aria-hidden="true" />
+      {loja && (
+        <p>
+          {loja.nome} · {loja.funcionamento}
+        </p>
+      )}
+      <p>© {ANO} Raphael Cardoso. Todos os direitos reservados.</p>
     </footer>
-  )
-}
-
-export function Logo({ largura = 420 }: { largura?: number }) {
-  return (
-    <img
-      className="logo"
-      src="/logo-principal.jpg"
-      alt="Lava Jato do Chumbinho — Seu carro sempre como novo"
-      style={{ maxWidth: largura }}
-      width={1200}
-      height={684}
-    />
   )
 }
 
@@ -183,7 +177,8 @@ export function BotaoTema() {
       aria-label={`Mudar para o tema ${proximo}`}
       title={`Tema ${proximo}`}
     >
-      <Icone nome={tema === 'escuro' ? 'sunny-outline' : 'moon-outline'} tamanho={20} />
+      {/* key: o ícone "renasce" ao trocar, e o CSS faz ele girar */}
+      <Icone key={tema} nome={tema === 'escuro' ? 'sunny-outline' : 'moon-outline'} tamanho={20} />
     </button>
   )
 }

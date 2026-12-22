@@ -1,4 +1,6 @@
 # O relógio dos testes está "congelado" numa segunda, 2027-01-04, às 7h (veja conftest.py).
+from datetime import datetime
+
 SEGUNDA = "2027-01-04"  # fechado
 SEXTA = "2027-01-08"    # 18h30 às 22h
 SABADO = "2027-01-09"   # 7h às 16h
@@ -53,6 +55,9 @@ def test_loja_e_servicos_vem_do_servidor(client):
     assert loja["nome"] == "Lava Jato do Chumbinho"
     assert loja["funcionamento"] == "Sexta, 18h30 às 22h · Sábado, 7h às 16h · Domingo, 10h às 15h"
     assert loja["whatsapp"].isdigit() or loja["whatsapp"] == ""
+    # Relógio dos testes: segunda 04/01 às 7h -> fechado, abre sexta
+    assert (loja["aberto"], loja["situacao"]) == (False, "Fechado · abre sex 18h30")
+    assert loja["capacidade"] == 1
     servico = client.get("/api/servicos").json()[0]
     assert servico["descricao"] and servico["icone"] == "water-outline"
 
@@ -351,3 +356,13 @@ def test_agendamentos_de_um_cliente(client, monkeypatch):
     # Remove pelo cliente: some da lista
     assert client.delete(f"/api/admin/agendamentos/{sabado['id']}", headers=adm).status_code == 204
     assert [a["id"] for a in client.get(url, headers=adm).json()] == [domingo["id"]]
+
+
+def test_situacao_aberto_e_fechado(client, monkeypatch):
+    from app import horarios
+    monkeypatch.setattr(horarios, "agora", lambda: datetime(2027, 1, 8, 19, 0))  # sexta 19h
+    assert client.get("/api/loja").json()["situacao"] == "Aberto agora · até 22h"
+    monkeypatch.setattr(horarios, "agora", lambda: datetime(2027, 1, 8, 23, 0))  # sexta 23h
+    assert client.get("/api/loja").json()["situacao"] == "Fechado · abre amanhã 7h"
+    monkeypatch.setattr(horarios, "agora", lambda: datetime(2027, 1, 9, 6, 0))  # sábado 6h
+    assert client.get("/api/loja").json()["situacao"] == "Fechado · abre hoje 7h"

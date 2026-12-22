@@ -1,6 +1,6 @@
-// Agendamento numa tela só (igual ao app): serviço -> dia -> horário -> confirmar.
-// No computador o resumo fica numa coluna à direita; no celular, numa barra fixa embaixo.
-import { useEffect, useState, type ReactNode } from 'react'
+// Agendamento em 3 etapas numa caixa só ("box de reserva"): serviço -> dia e horário -> seus dados.
+// Cada etapa aparece quando a anterior foi escolhida, e a página rola até ela.
+import { useEffect, useState } from 'react'
 
 import {
   agendar,
@@ -14,9 +14,8 @@ import {
   type FormaPagamento,
   type Servico,
 } from '../api'
-import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro, TituloSecao } from '../componentes'
+import { Botao, BotaoWhatsApp, Campo, Carregando, MensagemErro } from '../componentes'
 import {
-  dataCurta,
   dataPorExtenso,
   diaDaSemanaCurto,
   hora,
@@ -34,7 +33,9 @@ import { Icone } from '../icones'
 import { useLoja } from '../loja'
 import { PAGAMENTOS, nomeDoPagamento } from '../pagamento'
 import { navegar } from '../rotas'
+import { linkComoChegar, nivelDoServico } from '../servicos'
 import { useSessao } from '../sessao'
+import { CartaoServico, PlacaBR, TituloEtapa } from '../vitrine'
 
 // Visitante (sem conta): o site lembra nome, telefone e placa para a próxima vez.
 const CHAVE_VISITANTE = 'lavajato.visitante'
@@ -123,7 +124,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
     listarServicos()
       .then((lista) => {
         setServicos(lista)
-        setServico(lista.find((s) => String(s.id) === servicoInicial) ?? lista[0] ?? null)
+        setServico(lista.find((s) => String(s.id) === servicoInicial) ?? null)
       })
       .catch((e: Error) => setErro(e.message))
   }, [servicoInicial])
@@ -136,7 +137,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
     listarDisponibilidade(servico.id, inicio, 31)
       .then((todos) => {
         if (!ativo) return
-        // Só mostra os dias em que a loja abre (sexta, sábado e domingo, conforme a API).
+        // Só mostra os dias em que a loja abre (conforme a API).
         const lista = todos.filter((d) => !d.fechado)
         setHoje(inicio)
         setDias(lista)
@@ -178,7 +179,7 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
       localStorage.setItem(CHAVE_PAGAMENTO, pagamento)
       if (visitante) localStorage.setItem(CHAVE_VISITANTE, JSON.stringify({ ...visitante, placa }))
       setConfirmado(feito)
-      window.scrollTo(0, 0)
+      rolarPara('reservar')
     } catch (e) {
       atualizarTudo() // alguém pegou o horário antes: atualiza as listas
       setErro((e as Error).message)
@@ -187,261 +188,301 @@ export function Agendar({ servicoInicial }: { servicoInicial: string | null }) {
     }
   }
 
-  if (confirmado) return <Confirmacao agendamento={confirmado} visitante={!!visitante} />
+  // Rola a página até a próxima etapa depois que ela aparece (suave, se a pessoa não pediu menos movimento).
+  function rolarPara(id: string) {
+    setTimeout(() => {
+      const suave = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      document.getElementById(id)?.scrollIntoView({ behavior: suave ? 'smooth' : 'auto', block: 'start' })
+    }, 80)
+  }
+
+  function novoAgendamento() {
+    setConfirmado(null)
+    setServico(null)
+    setTentou(false)
+    tirarCupom()
+    atualizarTudo()
+    rolarPara('reservar')
+  }
 
   const manha = horarios?.filter((h) => hora(h) < '12:00') ?? []
   const tarde = horarios?.filter((h) => hora(h) >= '12:00' && hora(h) < '18:00') ?? []
   const noite = horarios?.filter((h) => hora(h) >= '18:00') ?? []
-  // Visitante: o botão fica ativo com o horário escolhido; se faltar algum dado, aparece o erro no campo.
-  const podeConfirmar = !!horario && !!pagamento && (visitante ? true : placaValida(placa))
-  const textoBotao = !horario
-    ? 'Escolha um horário'
-    : !pagamento
-      ? 'Escolha como vai pagar'
-      : `Confirmar às ${hora(horario)}`
   const total = cupom ? cupom.preco_final_centavos : servico?.preco_centavos
+  const duracaoMaxima = Math.max(1, ...servicos.map((s) => s.duracao_minutos))
+  const etapasFeitas = [!!servico, !!horario, !!confirmado]
 
   return (
-    <main className="conteudo agendar">
-      <div className="agendar-escolhas pilha-grande">
-        <div className="agendar-titulo">
-          <button type="button" className="voltar" onClick={() => history.back()}>
-            ‹ Voltar
-          </button>
-          <h1>Agendar</h1>
-        </div>
+    <section className="box-reserva revelar" id="reservar" aria-label="Reservar horário">
+      <span className="parafuso esquerdo" aria-hidden="true" />
+      <span className="parafuso direito" aria-hidden="true" />
+      <Etapas feitas={etapasFeitas} />
 
-        {erro && <MensagemErro texto={erro} onTentarDeNovo={atualizarTudo} />}
+      {erro && <MensagemErro texto={erro} onTentarDeNovo={atualizarTudo} />}
 
-        <Secao titulo="Serviço">
-          <div className="fita">
-            {servicos.map((s) => {
-              const ativo = s.id === servico?.id
-              return (
-                <button
+      {confirmado ? (
+        <Confirmacao agendamento={confirmado} visitante={!!visitante} onNovo={novoAgendamento} />
+      ) : (
+        <>
+          <div className="etapa-bloco" id="etapa-1">
+            <TituloEtapa numero={1}>Escolha o serviço</TituloEtapa>
+            {servicos.length === 0 && !erro && <Carregando texto="Carregando serviços…" />}
+            <div className="grade-cartoes">
+              {servicos.map((s) => (
+                <CartaoServico
                   key={s.id}
-                  type="button"
-                  className={`opcao-servico ${ativo ? 'ativo' : ''}`}
-                  aria-pressed={ativo}
-                  onClick={() => !ativo && escolherServico(s)}
-                >
-                  <Icone nome={s.icone} tamanho={22} />
-                  <b>{s.nome}</b>
-                  <span>
-                    {reais(s.preco_centavos)} · {s.duracao_minutos} min
-                  </span>
-                </button>
-              )
-            })}
-          </div>
-        </Secao>
-
-        <Secao titulo="Dia">
-          {dias === null ? (
-            <Carregando texto="Vendo os dias com vaga…" />
-          ) : (
-            <div className="fita">
-              {dias.map((d) => (
-                <BotaoDia
-                  key={d.dia}
-                  item={d}
-                  ativo={d.dia === dia}
-                  hoje={d.dia === hoje}
-                  onClick={() => d.dia !== dia && escolherDia(d.dia)}
+                  servico={s}
+                  nivel={nivelDoServico(s, servicos)}
+                  duracaoMaxima={duracaoMaxima}
+                  ativo={s.id === servico?.id}
+                  onClick={() => {
+                    if (s.id === servico?.id) return
+                    const primeiraVez = !servico
+                    escolherServico(s)
+                    if (primeiraVez) rolarPara('etapa-2')
+                  }}
                 />
               ))}
             </div>
-          )}
-        </Secao>
+          </div>
 
-        <Secao titulo={dia ? `Horário · ${dataCurta(dia)}` : 'Horário'}>
-          {!dia ? (
-            dias && <p className="suave">Nenhum dia com vaga nas próximas semanas.</p>
-          ) : horarios === null ? (
-            <Carregando texto="Buscando horários livres…" />
-          ) : horarios.length === 0 ? (
-            <p className="suave">Esse dia lotou. Escolha outro dia acima.</p>
-          ) : (
-            <div className="pilha">
-              <GrupoHorarios titulo="Manhã" icone="sunny-outline" lista={manha} escolhido={horario} onEscolher={setHorario} />
-              <GrupoHorarios titulo="Tarde" icone="partly-sunny-outline" lista={tarde} escolhido={horario} onEscolher={setHorario} />
-              <GrupoHorarios titulo="Noite" icone="moon-outline" lista={noite} escolhido={horario} onEscolher={setHorario} />
-            </div>
-          )}
-        </Secao>
-
-        {visitante ? (
-          <Secao titulo="Seus dados">
-            <p className="suave">
-              Sem cadastro: só precisamos disso para confirmar.{' '}
-              <a href="#/entrar" className="link">
-                Já tenho conta
-              </a>
-            </p>
-            <Campo
-              rotulo="Seu nome"
-              icone="person-outline"
-              placeholder="Como podemos te chamar?"
-              autoComplete="name"
-              value={visitante.nome}
-              onChange={(e) => setVisitante({ ...visitante, nome: e.target.value })}
-              erro={tentou && !nomeValido(visitante.nome) ? 'Informe seu nome.' : ''}
-            />
-            <Campo
-              rotulo="Telefone / WhatsApp"
-              icone="call-outline"
-              placeholder="(11) 98765-4321"
-              inputMode="tel"
-              autoComplete="tel"
-              value={visitante.telefone}
-              onChange={(e) => setVisitante({ ...visitante, telefone: mascaraTelefone(e.target.value) })}
-              erro={tentou && !telefoneValido(visitante.telefone) ? 'Ex.: (11) 98765-4321' : ''}
-            />
-            <Campo
-              rotulo="Placa do carro"
-              icone="car-outline"
-              placeholder="ABC1D23"
-              className="placa-input"
-              value={placa}
-              onChange={(e) => setPlaca(limparPlaca(e.target.value))}
-              erro={tentou && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
-            />
-          </Secao>
-        ) : (
-          <Secao titulo="Para quem">
-            <div className="cartao para-quem">
-              <Icone nome="person-circle" tamanho={36} />
-              <div>
-                <b>{cliente?.nome}</b>
-                <p className="suave">Placa {placa || '—'}</p>
-              </div>
-              {!trocandoPlaca && (
-                <button type="button" className="link" onClick={() => setTrocandoPlaca(true)}>
-                  Outro carro?
-                </button>
+          {servico && (
+            <div className="etapa-bloco etapa-nova" id="etapa-2">
+              <TituloEtapa numero={2}>Escolha o dia e o horário</TituloEtapa>
+              {dias === null ? (
+                <Carregando texto="Vendo os dias com vaga…" />
+              ) : dias.length === 0 ? (
+                <p className="suave">Nenhum dia com vaga nas próximas semanas.</p>
+              ) : (
+                <div className="fita">
+                  {dias.map((d) => (
+                    <BotaoDia
+                      key={d.dia}
+                      item={d}
+                      ativo={d.dia === dia}
+                      hoje={d.dia === hoje}
+                      onClick={() => d.dia !== dia && escolherDia(d.dia)}
+                    />
+                  ))}
+                </div>
               )}
+              {dia &&
+                (horarios === null ? (
+                  <Carregando texto="Buscando horários livres…" />
+                ) : horarios.length === 0 ? (
+                  <p className="suave">Esse dia lotou. Escolha outro dia acima.</p>
+                ) : (
+                  <div className="pilha">
+                    {(
+                      [
+                        ['Manhã', manha],
+                        ['Tarde', tarde],
+                        ['Noite', noite],
+                      ] as const
+                    ).map(([titulo, lista]) => (
+                      <GrupoHorarios
+                        key={titulo}
+                        titulo={titulo}
+                        lista={lista}
+                        escolhido={horario}
+                        onEscolher={(h) => {
+                          const primeiraVez = !horario
+                          setHorario(h)
+                          if (primeiraVez) rolarPara('etapa-3')
+                        }}
+                      />
+                    ))}
+                  </div>
+                ))}
             </div>
-            {trocandoPlaca && (
-              <Campo
-                rotulo="Placa só para este agendamento"
-                icone="car-outline"
-                placeholder="ABC1D23"
-                className="placa-input"
-                value={placa}
-                onChange={(e) => setPlaca(limparPlaca(e.target.value))}
-                erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
-              />
-            )}
-          </Secao>
-        )}
+          )}
 
-        <Secao titulo="Forma de pagamento">
-          <p className="suave">O pagamento é feito no local, depois da lavagem.</p>
-          <div className="opcoes-pagamento" role="radiogroup" aria-label="Forma de pagamento">
-            {PAGAMENTOS.map((p) => (
-              <button
-                key={p.valor}
-                type="button"
-                role="radio"
-                aria-checked={pagamento === p.valor}
-                className={`opcao-pagamento ${pagamento === p.valor ? 'ativo' : ''}`}
-                onClick={() => setPagamento(p.valor)}
-              >
-                <Icone nome={p.icone} tamanho={24} />
-                {p.texto}
-              </button>
-            ))}
-          </div>
-        </Secao>
+          {servico && horario && dia && (
+            <div className="etapa-bloco etapa-nova" id="etapa-3">
+              <TituloEtapa numero={3}>Seus dados</TituloEtapa>
+              <div className="dados-grade">
+                <div className="pilha-grande">
+                  {visitante ? (
+                    <div className="pilha">
+                      <p className="suave pequeno">
+                        Sem cadastro: só precisamos disso para confirmar.{' '}
+                        <a href="#/entrar" className="link">
+                          Já tenho conta
+                        </a>
+                      </p>
+                      <Campo
+                        rotulo="Nome"
+                        placeholder="Como podemos te chamar?"
+                        autoComplete="name"
+                        value={visitante.nome}
+                        onChange={(e) => setVisitante({ ...visitante, nome: e.target.value })}
+                        erro={tentou && !nomeValido(visitante.nome) ? 'Informe seu nome.' : ''}
+                      />
+                      <Campo
+                        rotulo="Telefone"
+                        placeholder="(11) 98765-4321"
+                        inputMode="tel"
+                        autoComplete="tel"
+                        value={visitante.telefone}
+                        onChange={(e) => setVisitante({ ...visitante, telefone: mascaraTelefone(e.target.value) })}
+                        erro={tentou && !telefoneValido(visitante.telefone) ? 'Ex.: (11) 98765-4321' : ''}
+                      />
+                      <Campo
+                        rotulo="Placa"
+                        placeholder="ABC1D23"
+                        className="placa-input"
+                        value={placa}
+                        onChange={(e) => setPlaca(limparPlaca(e.target.value))}
+                        erro={tentou && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+                      />
+                    </div>
+                  ) : (
+                    <div className="pilha">
+                      <div className="para-quem">
+                        <Icone nome="person-circle" tamanho={36} />
+                        <div>
+                          <b>{cliente?.nome}</b>
+                          <p className="suave pequeno">Placa {placa || '—'}</p>
+                        </div>
+                        {!trocandoPlaca && (
+                          <button type="button" className="link" onClick={() => setTrocandoPlaca(true)}>
+                            Outro carro?
+                          </button>
+                        )}
+                      </div>
+                      {trocandoPlaca && (
+                        <Campo
+                          rotulo="Placa só para este agendamento"
+                          placeholder="ABC1D23"
+                          className="placa-input"
+                          value={placa}
+                          onChange={(e) => setPlaca(limparPlaca(e.target.value))}
+                          erro={placa.length > 0 && !placaValida(placa) ? 'Use ABC1234 ou ABC1D23.' : ''}
+                        />
+                      )}
+                    </div>
+                  )}
 
-        <Secao titulo="Cupom de desconto">
-          {cupom ? (
-            <div className="cupom-aplicado">
-              <Icone nome="pricetag-outline" tamanho={22} />
-              <div>
-                <b>{cupom.codigo}</b>
-                <p className="suave">
-                  {cupom.descricao} · você economiza {reais(cupom.desconto_centavos)}
-                </p>
+                  <div className="pilha-pequena">
+                    <span className="rotulo-pista">Forma de pagamento · no local</span>
+                    <div className="opcoes-pagamento" role="radiogroup" aria-label="Forma de pagamento">
+                      {PAGAMENTOS.map((p) => (
+                        <button
+                          key={p.valor}
+                          type="button"
+                          role="radio"
+                          aria-checked={pagamento === p.valor}
+                          className={`opcao-pagamento ${pagamento === p.valor ? 'ativo' : ''}`}
+                          onClick={() => setPagamento(p.valor)}
+                        >
+                          <Icone nome={p.icone} tamanho={22} />
+                          {p.texto}
+                        </button>
+                      ))}
+                    </div>
+                    {tentou && !pagamento && <small className="campo-erro">Escolha como vai pagar.</small>}
+                  </div>
+
+                  {cupom ? (
+                    <div className="cupom-aplicado">
+                      <Icone nome="pricetag-outline" tamanho={22} />
+                      <div>
+                        <b>{cupom.codigo}</b>
+                        <p className="suave">
+                          {cupom.descricao} · você economiza {reais(cupom.desconto_centavos)}
+                        </p>
+                      </div>
+                      <button type="button" className="link" onClick={tirarCupom}>
+                        Remover
+                      </button>
+                    </div>
+                  ) : (
+                    <form
+                      className="cupom-linha"
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        aplicarCupom(cupomTexto, servico)
+                      }}
+                    >
+                      <Campo
+                        rotulo="Cupom de desconto"
+                        icone="pricetag-outline"
+                        placeholder="EX.: BEMVINDO10"
+                        className="cupom-input"
+                        autoCapitalize="characters"
+                        value={cupomTexto}
+                        onChange={(e) => {
+                          setCupomTexto(e.target.value.toUpperCase())
+                          setCupomErro('')
+                        }}
+                        erro={cupomErro}
+                      />
+                      <Botao tipo="submit" texto="Aplicar" variante="contorno" carregando={conferindo} desativado={!cupomTexto.trim()} />
+                    </form>
+                  )}
+                </div>
+
+                <aside className="resumo-box">
+                  <span className="rotulo-pista">Resumo</span>
+                  <PlacaBR placa={placa} grande />
+                  <dl>
+                    <dt>Serviço</dt>
+                    <dd>{servico.nome}</dd>
+                    <dt>Quando</dt>
+                    <dd>
+                      {dataNumerica(dia)} · {hora(horario)}
+                    </dd>
+                    <dt>Pagamento</dt>
+                    <dd>{pagamento ? nomeDoPagamento(pagamento) : '—'}</dd>
+                    {cupom && (
+                      <>
+                        <dt>Cupom {cupom.codigo}</dt>
+                        <dd className="desconto">− {reais(cupom.desconto_centavos)}</dd>
+                      </>
+                    )}
+                    <dt>Total</dt>
+                    <dd className="resumo-total">
+                      {cupom && <s className="suave">{reais(servico.preco_centavos)}</s>}
+                      <b key={total}>{total !== undefined ? reais(total) : ''}</b>
+                    </dd>
+                  </dl>
+                </aside>
               </div>
-              <button type="button" className="link" onClick={tirarCupom}>
-                Remover
+              <button type="button" className="botao-reservar" onClick={confirmar} disabled={enviando} aria-busy={enviando}>
+                {enviando ? (
+                  <span className="girando" aria-label="Reservando" />
+                ) : (
+                  <>
+                    Reservar box às {hora(horario)} <Icone nome="arrow-forward" tamanho={20} />
+                  </>
+                )}
               </button>
             </div>
-          ) : (
-            <form
-              className="cupom-linha"
-              onSubmit={(e) => {
-                e.preventDefault()
-                aplicarCupom(cupomTexto, servico)
-              }}
-            >
-              <Campo
-                rotulo="Tem um cupom? Digite aqui"
-                icone="pricetag-outline"
-                placeholder="EX.: BEMVINDO10"
-                className="cupom-input"
-                autoCapitalize="characters"
-                value={cupomTexto}
-                onChange={(e) => {
-                  setCupomTexto(e.target.value.toUpperCase())
-                  setCupomErro('')
-                }}
-                erro={cupomErro}
-              />
-              <Botao tipo="submit" texto="Aplicar" variante="contorno" carregando={conferindo} desativado={!cupomTexto.trim()} />
-            </form>
           )}
-        </Secao>
-      </div>
-
-      {/* Resumo: coluna à direita no computador, barra fixa embaixo no celular */}
-      <aside className="resumo">
-        <h2 className="resumo-titulo">Resumo</h2>
-        <dl className="resumo-lista">
-          <dt>Serviço</dt>
-          <dd>{servico?.nome ?? '—'}</dd>
-          <dt>Quando</dt>
-          <dd>{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : '—'}</dd>
-          <dt>Placa</dt>
-          <dd>{placa || '—'}</dd>
-          <dt>Pagamento</dt>
-          <dd>{pagamento ? nomeDoPagamento(pagamento) : '—'}</dd>
-          {cupom && servico && (
-            <>
-              <dt>Preço</dt>
-              <dd>{reais(servico.preco_centavos)}</dd>
-              <dt>Cupom {cupom.codigo}</dt>
-              <dd className="desconto">− {reais(cupom.desconto_centavos)}</dd>
-            </>
-          )}
-        </dl>
-        <div className="resumo-total">
-          <div className="resumo-celular">
-            <b>{servico?.nome ?? 'Escolha um serviço'}</b>
-            <span className="suave">{dia && horario ? `${dataCurta(dia)} às ${hora(horario)}` : 'Escolha o dia e o horário'}</span>
-          </div>
-          <span className="resumo-rotulo">Total</span>
-          <span className="resumo-valores">
-            {cupom && servico && <s className="suave">{reais(servico.preco_centavos)}</s>}
-            <b className="resumo-preco">{total !== undefined ? reais(total) : ''}</b>
-          </span>
-        </div>
-        <Botao texto={textoBotao} icone="checkmark-circle-outline" onClick={confirmar} carregando={enviando} desativado={!podeConfirmar} />
-      </aside>
-    </main>
+        </>
+      )}
+    </section>
   )
 }
 
 // ---------------------------------------------------------------------------
 // Pedaços da tela
 // ---------------------------------------------------------------------------
-function Secao({ titulo, children }: { titulo: string; children: ReactNode }) {
+/** "2026-12-23" -> "23/12/2026" */
+const dataNumerica = (dia: string) => dia.split('-').reverse().join('/')
+
+/** Os três passos lá em cima: número quando falta, ✓ quando já foi. */
+function Etapas({ feitas }: { feitas: boolean[] }) {
+  const atual = feitas.indexOf(false)
   return (
-    <section className="pilha">
-      <TituloSecao>{titulo}</TituloSecao>
-      {children}
-    </section>
+    <ol className="etapas">
+      {['Serviço', 'Horário', 'Seus dados'].map((nome, i) => (
+        <li key={nome} className={feitas[i] ? 'feita' : i === atual ? 'atual' : ''} aria-current={i === atual ? 'step' : undefined}>
+          <span className="etapa-bolinha">{feitas[i] ? <Icone nome="checkmark" tamanho={14} /> : i + 1}</span>
+          {nome}
+        </li>
+      ))}
+    </ol>
   )
 }
 
@@ -451,31 +492,23 @@ function BotaoDia({ item, ativo, hoje, onClick }: { item: DiaDisponivel; ativo: 
     <button type="button" className={`opcao-dia ${ativo ? 'ativo' : ''}`} disabled={semVaga} aria-pressed={ativo} onClick={onClick}>
       <span>{hoje ? 'Hoje' : diaDaSemanaCurto(item.dia)}</span>
       <b>{paraData(item.dia).getDate()}</b>
-      <span>{mesCurto(item.dia)}</span>
-      <small>{item.fechado ? 'fechado' : semVaga ? 'lotado' : `${item.livres} vagas`}</small>
+      <span>{semVaga ? 'lotado' : mesCurto(item.dia)}</span>
     </button>
   )
 }
 
-function GrupoHorarios(props: {
-  titulo: string
-  icone: string
-  lista: string[]
-  escolhido: string | null
-  onEscolher: (h: string) => void
-}) {
+function GrupoHorarios(props: { titulo: string; lista: readonly string[]; escolhido: string | null; onEscolher: (h: string) => void }) {
   if (props.lista.length === 0) return null
   return (
     <div className="pilha-pequena">
-      <p className="suave rotulo-grupo">
-        <Icone nome={props.icone} tamanho={16} /> {props.titulo}
-      </p>
+      <p className="rotulo-pista">{props.titulo}</p>
       <div className="horarios">
-        {props.lista.map((h) => (
+        {props.lista.map((h, i) => (
           <button
             key={h}
             type="button"
             className={`opcao-horario ${h === props.escolhido ? 'ativo' : ''}`}
+            style={{ animationDelay: `${Math.min(i, 12) * 25}ms` }}
             aria-pressed={h === props.escolhido}
             onClick={() => props.onEscolher(h)}
           >
@@ -498,12 +531,14 @@ const mensagemDoAgendamento = (a: Agendamento) =>
   `• Código #${String(a.id).padStart(4, '0')}\n` +
   `Nome: ${a.cliente_nome}`
 
-function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; visitante: boolean }) {
+function Confirmacao({ agendamento: a, visitante, onNovo }: { agendamento: Agendamento; visitante: boolean; onNovo: () => void }) {
+  const loja = useLoja()
   const linhas: [string, string][] = [
     ['Serviço', a.servico.nome],
-    ['Data', dataPorExtenso(a.inicio.slice(0, 10))],
-    ['Horário', `${hora(a.inicio)} às ${hora(a.fim)}`],
-    ['Placa', a.placa],
+    ['Data', dataNumerica(a.inicio.slice(0, 10))],
+    ['Horário', `${hora(a.inicio)} – ${hora(a.fim)}`],
+    ['Cliente', a.cliente_nome],
+    ...(loja?.endereco ? ([['Local', loja.endereco]] as [string, string][]) : []),
     ...(a.desconto_centavos
       ? ([
           ['Preço', reais(a.servico.preco_centavos)],
@@ -515,13 +550,13 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
     ['Código', `#${String(a.id).padStart(4, '0')}`],
   ]
   return (
-    <main className="conteudo estreito pilha-grande confirmacao">
-      <span className="check">
-        <Icone nome="checkmark" tamanho={44} />
+    <div className="ticket">
+      <span className="check" aria-hidden="true">
+        <Icone nome="checkmark" tamanho={30} />
       </span>
-      <h1>Agendamento confirmado!</h1>
-      <p className="suave">Obrigado, {a.cliente_nome.split(' ')[0]}! Chegue uns 5 minutos antes. 😉</p>
-      <dl className="cartao confirmacao-lista">
+      <h2 className="titulo-italico">Box reservado!</h2>
+      <p className="suave">Te esperamos na data abaixo. Chegue 5 minutos antes.</p>
+      <dl className="ticket-lista">
         {linhas.map(([rotulo, valor]) => (
           <div key={rotulo}>
             <dt>{rotulo}</dt>
@@ -529,24 +564,29 @@ function Confirmacao({ agendamento: a, visitante }: { agendamento: Agendamento; 
           </div>
         ))}
       </dl>
+      <PlacaBR placa={a.placa} grande />
       {a.pagamento_previsto === 'pix' && <ChavePix />}
+      <div className="ticket-botoes">
+        {loja?.endereco && (
+          <a className="botao botao-contorno" href={linkComoChegar(loja.endereco)} target="_blank" rel="noopener noreferrer">
+            <Icone nome="location" tamanho={18} /> Como chegar
+          </a>
+        )}
+        <Botao texto="Novo agendamento" variante="contorno" onClick={onNovo} />
+      </div>
       <BotaoWhatsApp texto="Avisar no WhatsApp" mensagem={mensagemDoAgendamento(a)} />
       {visitante ? (
-        <>
-          <p className="suave">
-            Quer ver e cancelar seus horários pelo site? Crie uma conta com o mesmo telefone: este
-            agendamento já aparece nela.
-          </p>
-          <Botao texto="Criar conta" icone="person-outline" onClick={() => navegar('/cadastro', true)} />
-          <Botao texto="Fazer outro agendamento" variante="contorno" onClick={() => window.location.reload()} />
-        </>
+        <p className="suave pequeno">
+          Quer ver e cancelar seus horários pelo site?{' '}
+          <button type="button" className="link" onClick={() => navegar('/cadastro', true)}>
+            Crie uma conta
+          </button>{' '}
+          com o mesmo telefone: este agendamento já aparece nela.
+        </p>
       ) : (
-        <>
-          <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
-          <Botao texto="Voltar ao início" variante="contorno" onClick={() => navegar('/inicio', true)} />
-        </>
+        <Botao texto="Ver meus horários" icone="calendar-outline" onClick={() => navegar('/horarios', true)} />
       )}
-    </main>
+    </div>
   )
 }
 

@@ -42,6 +42,10 @@ class LojaOut(BaseModel):
     pagamento: str
     whatsapp: str  # só números, ex.: "5511987654321" ("" = sem WhatsApp)
     pix: str  # chave Pix da loja ("" = não mostra)
+    endereco: str  # "" = o site esconde a parte "Onde estamos"
+    capacidade: int  # carros ao mesmo tempo
+    aberto: bool  # está aberto agora?
+    situacao: str  # ex.: "Aberto agora · até 22h" ou "Fechado · abre sex 18h30"
 
 
 class ServicoOut(BaseModel):

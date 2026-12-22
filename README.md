@@ -103,6 +103,19 @@ Se dois clientes tentam o mesmo horário no mesmo segundo, uma trava no banco (`
 só o primeiro passar; o segundo recebe "Esse horário acabou de ser reservado por outro cliente". Mudou o horário no `config.py`? O app e o site
 mudam sozinhos (a agenda e o texto de funcionamento vêm da API).
 
+### Visual do site ("pit stop")
+
+Amarelo e laranja de corrida, com tema escuro e claro (botão de sol/lua no topo).
+As cores ficam no começo de `frontend/src/index.css`; os pedaços (marca, carro neon, cartão de serviço,
+placa, mapa) em `frontend/src/vitrine.tsx`. Quem abre o site sem conta cai direto na vitrine:
+herói com o carro neon e o agendamento em 3 etapas (serviço → dia e horário → seus dados).
+Movimentos: carro que se desenha e segue o mouse, linhas de velocidade, etapas que surgem, cartões
+com luz seguindo o mouse e partes que aparecem ao rolar (`movimento.ts`). Quem marca "reduzir
+movimento" no celular ou computador vê tudo parado.
+
+O endereço de "Onde estamos" e do botão "Como chegar" fica em `ENDERECO` no `config.py`
+(vazio = essa parte some). O selo "Aberto agora / Fechado" do topo vem de `HORARIO_POR_DIA`.
+
 ### Botão de WhatsApp
 
 O número fica em `WHATSAPP` no `config.py` (só números, com 55 + DDD, ex.: `"5511987654321"`).
