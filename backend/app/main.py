@@ -84,8 +84,7 @@ app.add_middleware(
 DIAS = ["segunda", "terça", "quarta", "quinta", "sexta", "sábado", "domingo"]
 
 
-def _hora(t) -> str:
-    return f"{t.hour}h" if t.minute == 0 else f"{t.hour}h{t.minute:02d}"
+_hora = horarios.texto_hora
 
 
 def texto_funcionamento() -> str:
@@ -99,26 +98,28 @@ def texto_funcionamento() -> str:
     return " · ".join(partes)
 
 
-def situacao_agora() -> tuple[bool, str]:
-    """(aberto?, texto curto) para o selo do topo do site. Ex.: "Aberto · até 22h" ou "Fechado · abre sex 18h30"."""
+def situacao_agora(db: Session) -> tuple[bool, str]:
+    """(aberto?, texto curto) para o selo do topo do site. Ex.: "Aberto · até 22h" ou "Fechado · abre sex 18h30".
+    Leva em conta os dias que o dono marcou no site (trabalho extra ou folga)."""
     agora = horarios.agora()
-    hoje = config.HORARIO_POR_DIA.get(agora.weekday())
+    hoje = horarios.expediente(db, agora.date())
     if hoje and hoje[0] <= agora.time() < hoje[1]:
         return True, f"Aberto agora · até {_hora(hoje[1])}"
-    for n in range(8):  # próximo horário de abrir (hoje mais tarde ou nos próximos dias)
-        dia = (agora.weekday() + n) % 7
-        if dia in config.HORARIO_POR_DIA:
-            abre = config.HORARIO_POR_DIA[dia][0]
-            if n == 0 and agora.time() >= abre:
-                continue
-            quando = "hoje" if n == 0 else "amanhã" if n == 1 else DIAS[dia][:3]
-            return False, f"Fechado · abre {quando} {_hora(abre)}"
+    for n in range(15):  # próximo horário de abrir (hoje mais tarde ou nos próximos dias)
+        dia = agora.date() + timedelta(days=n)
+        horario = hoje if n == 0 else horarios.expediente(db, dia)
+        if horario is None or (n == 0 and agora.time() >= horario[0]):
+            continue
+        quando = "hoje" if n == 0 else "amanhã" if n == 1 else DIAS[dia.weekday()][:3]
+        if n >= 7:
+            quando = dia.strftime("%d/%m")
+        return False, f"Fechado · abre {quando} {_hora(horario[0])}"
     return False, "Fechado"
 
 
 @app.get("/api/loja", response_model=LojaOut)
-def dados_da_loja():
-    aberto, situacao = situacao_agora()
+def dados_da_loja(db: Session = Depends(get_db)):
+    aberto, situacao = situacao_agora(db)
     return LojaOut(
         nome=config.NOME_DA_LOJA,
         slogan=config.SLOGAN,
@@ -166,7 +167,7 @@ def listar_disponibilidade(
         resultado.append(DiaDisponivel(
             dia=dia,
             livres=len(horarios_livres(db, dia, servico)),
-            fechado=dia.weekday() not in config.HORARIO_POR_DIA,
+            fechado=horarios.expediente(db, dia) is None,
         ))
     return resultado
 

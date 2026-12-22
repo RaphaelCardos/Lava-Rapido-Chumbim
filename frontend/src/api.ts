@@ -235,6 +235,14 @@ export interface Cupom extends CupomIn {
   usos: number
 }
 
+/** Dia marcado pelo dono: trabalho extra (abre/fecha) ou folga (abre e fecha vazios). */
+export interface DiaEspecial {
+  dia: string // "AAAA-MM-DD"
+  abre: string | null // "08:00:00"
+  fecha: string | null
+  normal: string // horário normal da semana nesse dia, ex.: "7h às 16h" ou "fechado"
+}
+
 export const admin = {
   agenda: (inicio: string, dias = 7) => chamar<ItemAgenda[]>(`/api/admin/agenda?inicio=${inicio}&dias=${dias}`),
   encaixar: (dados: {
@@ -265,5 +273,9 @@ export const admin = {
   cupons: () => chamar<Cupom[]>('/api/admin/cupons'),
   criarCupom: (dados: CupomIn) => chamar<Cupom>('/api/admin/cupons', json('POST', dados)),
   salvarCupom: (id: number, dados: CupomIn) => chamar<Cupom>(`/api/admin/cupons/${id}`, json('PUT', dados)),
+  dias: () => chamar<DiaEspecial[]>('/api/admin/dias'),
+  marcarDia: (dia: string, horario: { abre: string; fecha: string } | null) =>
+    chamar<DiaEspecial>(`/api/admin/dias/${dia}`, json('PUT', horario ?? {})),
+  desmarcarDia: (dia: string) => chamar<void>(`/api/admin/dias/${dia}`, { method: 'DELETE' }),
 }
 

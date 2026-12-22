@@ -25,12 +25,12 @@ export function Marca({ href = '#/' }: { href?: string }) {
   )
 }
 
-/** "● Aberto agora · até 22h" (verde) ou "● Fechado · abre sex 18h30" (cinza). */
+/** "● Aberto agora · até 22h" (verde) ou "● Fechado · abre sex 18h30" (vermelho). */
 export function SeloLoja() {
   const loja = useLoja()
   if (!loja) return null
   return (
-    <span className={`selo-loja ${loja.aberto ? 'aberto' : ''}`}>
+    <span className={`selo-loja ${loja.aberto ? 'aberto' : 'fechado'}`}>
       <span className="selo-loja-ponto" aria-hidden="true" />
       {loja.situacao}
     </span>

@@ -18,6 +18,9 @@ Todas as rotas começam com /api/admin e só funcionam para quem está em telefo
   GET    /api/admin/cupons                            -> cupons de desconto, com quantas vezes foram usados
   POST   /api/admin/cupons                            -> cupom novo
   PUT    /api/admin/cupons/{id}                       -> muda ou desativa um cupom
+  GET    /api/admin/dias                              -> dias de trabalho extra e folgas (de hoje em diante)
+  PUT    /api/admin/dias/{AAAA-MM-DD}                 -> marca o dia: trabalho (com horário) ou folga
+  DELETE /api/admin/dias/{AAAA-MM-DD}                 -> o dia volta ao horário normal da semana
 """
 
 from collections import defaultdict
@@ -25,7 +28,7 @@ from datetime import date, datetime, time, timedelta
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -34,7 +37,7 @@ from .auth import admin_logado
 from .config import telefones_admin
 from .db import get_db
 from .horarios import horarios_livres
-from .models import Agendamento, Cliente, Cupom, Servico
+from .models import Agendamento, Cliente, Cupom, DiaEspecial, Servico
 from .schemas import FormaPagamento, Nome, Placa, ServicoOut, Telefone
 
 rotas = APIRouter(prefix="/api/admin", dependencies=[Depends(admin_logado)])
@@ -487,3 +490,84 @@ def atualizar_cupom(cupom_id: int, dados: CupomIn, db: Session = Depends(get_db)
     db.commit()
     return _cupom_admin(db, cupom)
 
+
+
+# ---------------------------------------------------------------------------
+# Dias de trabalho extra e folgas (a regra que usa isso fica em horarios.expediente)
+# ---------------------------------------------------------------------------
+class DiaIn(BaseModel):
+    """Sem abre e fecha = folga (fechado o dia todo)."""
+
+    abre: time | None = None
+    fecha: time | None = None
+
+    @model_validator(mode="after")
+    def conferir(self):
+        if (self.abre is None) != (self.fecha is None):
+            raise ValueError("Informe o horário de abrir e o de fechar.")
+        if self.abre and self.fecha and self.fecha <= self.abre:
+            raise ValueError("O horário de fechar precisa ser depois do de abrir.")
+        return self
+
+
+class DiaOut(DiaIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    dia: date
+    normal: str  # horário normal da semana nesse dia, ex.: "7h às 16h" ou "fechado"
+
+
+def _dia_out(d: DiaEspecial) -> DiaOut:
+    normal = horarios.HORARIO_POR_DIA.get(d.dia.weekday())
+    texto = f"{horarios.texto_hora(normal[0])} às {horarios.texto_hora(normal[1])}" if normal else "fechado"
+    return DiaOut(dia=d.dia, abre=d.abre, fecha=d.fecha, normal=texto)
+
+
+def _conferir_agendados(db: Session, dia: date, horario: tuple[time, time] | None) -> None:
+    """Não deixa fechar (ou encurtar) um dia que já tem carro marcado fora do horário novo."""
+    de, ate = datetime.combine(dia, time.min), datetime.combine(dia + timedelta(days=1), time.min)
+    marcados = db.scalars(select(Agendamento).where(
+        Agendamento.inicio >= de, Agendamento.inicio < ate, Agendamento.status == "agendado",
+    )).all()
+    fora = [
+        a for a in marcados
+        if horario is None or a.inicio < datetime.combine(dia, horario[0]) or a.fim > datetime.combine(dia, horario[1])
+    ]
+    if fora:
+        n = len(fora)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Esse dia tem {n} agendamento{'s' if n > 1 else ''} fora desse horário. "
+                   "Altere ou cancele na Agenda antes.",
+        )
+
+
+@rotas.get("/dias", response_model=list[DiaOut])
+def listar_dias(db: Session = Depends(get_db)):
+    hoje = horarios.agora().date()
+    lista = db.scalars(select(DiaEspecial).where(DiaEspecial.dia >= hoje).order_by(DiaEspecial.dia))
+    return [_dia_out(d) for d in lista]
+
+
+@rotas.put("/dias/{dia}", response_model=DiaOut)
+def marcar_dia(dia: date, dados: DiaIn, db: Session = Depends(get_db)):
+    if dia < horarios.agora().date():
+        raise HTTPException(status_code=422, detail="Esse dia já passou.")
+    horarios.travar_agenda(db)  # ninguém agenda nesse dia enquanto o horário muda
+    _conferir_agendados(db, dia, (dados.abre, dados.fecha) if dados.abre and dados.fecha else None)
+    especial = db.scalar(select(DiaEspecial).where(DiaEspecial.dia == dia)) or DiaEspecial(dia=dia)
+    especial.abre, especial.fecha = dados.abre, dados.fecha
+    db.add(especial)
+    db.commit()
+    return _dia_out(especial)
+
+
+@rotas.delete("/dias/{dia}", status_code=204)
+def desmarcar_dia(dia: date, db: Session = Depends(get_db)):
+    especial = db.scalar(select(DiaEspecial).where(DiaEspecial.dia == dia))
+    if especial is None:
+        raise HTTPException(status_code=404, detail="Esse dia não estava marcado.")
+    horarios.travar_agenda(db)
+    _conferir_agendados(db, dia, horarios.HORARIO_POR_DIA.get(dia.weekday()))
+    db.delete(especial)
+    db.commit()

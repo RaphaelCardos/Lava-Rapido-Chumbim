@@ -382,3 +382,35 @@ def test_admin_exclui_servico(client, monkeypatch):
     assert 3 not in [s["id"] for s in client.get("/api/servicos").json()]
     assert client.delete(url, headers=adm).status_code == 404
     assert client.put(url, json={"nome": "Volta", "preco_centavos": 100, "duracao_minutos": 30}, headers=adm).status_code == 404
+
+
+def test_dia_de_trabalho_extra_e_folga(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    quarta = "2027-01-06"  # normalmente fechado
+    assert client.get("/api/horarios", params={"servico_id": 1, "dia": quarta}).json() == []
+
+    # Dono marca a quarta das 8h às 10h: abre para os clientes agendarem.
+    r = client.put(f"/api/admin/dias/{quarta}", json={"abre": "08:00", "fecha": "10:00"}, headers=adm)
+    assert r.status_code == 200 and r.json()["normal"] == "fechado"
+    livres = client.get("/api/horarios", params={"servico_id": 1, "dia": quarta}).json()
+    assert livres[0] == f"{quarta}T08:00:00" and livres[-1] == f"{quarta}T09:30:00"
+    disp = client.get("/api/disponibilidade", params={"servico_id": 1, "inicio": quarta, "dias": 1}).json()
+    assert disp[0]["fechado"] is False and disp[0]["livres"] == 4
+    assert client.get("/api/loja").json()["situacao"] == "Fechado · abre qua 8h"
+    assert [d["dia"] for d in client.get("/api/admin/dias", headers=adm).json()] == [quarta]
+
+    # Com carro marcado, não dá para dar folga nem encurtar o horário para fora dele.
+    assert agendar(client, 1, f"{quarta}T09:00:00").status_code == 201
+    assert client.put(f"/api/admin/dias/{quarta}", json={}, headers=adm).status_code == 409
+    assert client.put(f"/api/admin/dias/{quarta}", json={"abre": "08:00", "fecha": "09:00"},
+                      headers=adm).status_code == 409
+    assert client.delete(f"/api/admin/dias/{quarta}", headers=adm).status_code == 409
+
+    # Folga num sábado (normalmente aberto) e horário inválido.
+    assert client.put(f"/api/admin/dias/{SABADO}", json={}, headers=adm).json()["normal"] == "7h às 16h"
+    assert client.get("/api/horarios", params={"servico_id": 1, "dia": SABADO}).json() == []
+    assert client.put(f"/api/admin/dias/{SABADO}", json={"abre": "10:00", "fecha": "09:00"},
+                      headers=adm).status_code == 422
+    assert client.put("/api/admin/dias/2027-01-01", json={}, headers=adm).status_code == 422  # já passou
+    assert client.delete(f"/api/admin/dias/{SABADO}", headers=adm).status_code == 204
+    assert client.get("/api/horarios", params={"servico_id": 1, "dia": SABADO}).json() != []

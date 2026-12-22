@@ -103,6 +103,11 @@ Se dois clientes tentam o mesmo horário no mesmo segundo, uma trava no banco (`
 só o primeiro passar; o segundo recebe "Esse horário acabou de ser reservado por outro cliente". Mudou o horário no `config.py`? O app e o site
 mudam sozinhos (a agenda e o texto de funcionamento vêm da API).
 
+**Dias de trabalho extra e folgas:** o administrador abre "Meus horários" no site e usa "Marcar um dia":
+escolhe a data e o horário (ou "Folga"). Esse dia passa a valer no lugar do horário normal da semana
+(tabela `dias_especiais`, regra em `horarios.expediente`). Não dá para dar folga ou encurtar um dia que
+já tem carro marcado fora do horário novo: altere ou cancele na Agenda antes.
+
 ### Visual do site ("pit stop")
 
 Amarelo e laranja de corrida, com tema escuro e claro (botão de sol/lua no topo).
@@ -114,7 +119,7 @@ com luz seguindo o mouse e partes que aparecem ao rolar (`movimento.ts`). Quem m
 movimento" no celular ou computador vê tudo parado.
 
 O endereço de "Onde estamos" e do botão "Como chegar" fica em `ENDERECO` no `config.py`
-(vazio = essa parte some). O selo "Aberto agora / Fechado" do topo vem de `HORARIO_POR_DIA`.
+(vazio = essa parte some). O selo "Aberto agora / Fechado" do topo vem de `HORARIO_POR_DIA` e dos dias marcados pelo administrador.
 
 ### Botão de WhatsApp
 

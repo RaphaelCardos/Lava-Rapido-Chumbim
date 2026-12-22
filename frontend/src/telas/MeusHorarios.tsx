@@ -1,4 +1,5 @@
 // Meus horários: próximos agendamentos da conta, com opção de cancelar.
+// Para o administrador, também os dias de trabalho extra e folgas (DiasDeTrabalho.tsx).
 import { useCallback, useEffect, useState } from 'react'
 
 import { cancelarAgendamento, meusAgendamentos, type Agendamento } from '../api'
@@ -6,8 +7,11 @@ import { Botao, CartaoAgendamento, Carregando, MensagemErro } from '../component
 import { dataCurta, hora } from '../formatar'
 import { Icone } from '../icones'
 import { navegar } from '../rotas'
+import { useSessao } from '../sessao'
+import { DiasDeTrabalho } from './DiasDeTrabalho'
 
 export function MeusHorarios() {
+  const { cliente } = useSessao()
   const [lista, setLista] = useState<Agendamento[] | null>(null)
   const [erro, setErro] = useState('')
   const [cancelando, setCancelando] = useState<number | null>(null)
@@ -47,6 +51,7 @@ export function MeusHorarios() {
   return (
     <main className="conteudo pilha-grande estreito">
       <h1>Meus horários</h1>
+      {cliente?.admin && <DiasDeTrabalho />}
       {erro && <MensagemErro texto={erro} onTentarDeNovo={carregar} />}
       {lista === null && !erro && <Carregando texto="Buscando seus horários…" />}
 

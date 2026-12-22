@@ -1,8 +1,8 @@
 """Tabelas do banco. Cada classe vira uma tabela no PostgreSQL."""
 
-from datetime import date, datetime
+from datetime import date, datetime, time
 
-from sqlalchemy import Date, DateTime, ForeignKey, String, func
+from sqlalchemy import Date, DateTime, ForeignKey, String, Time, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .config import telefones_admin
@@ -102,6 +102,18 @@ class Cupom(Base):
     uma_vez_por_cliente: Mapped[bool] = mapped_column(default=True)
     ativo: Mapped[bool] = mapped_column(default=True)
     criado_em: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
+
+
+class DiaEspecial(Base):
+    """Dia com horário diferente do normal (HORARIO_POR_DIA no config.py), marcado pelo dono no site.
+    Com abre e fecha = dia de trabalho extra (ou horário trocado). Sem os dois = folga (fechado)."""
+
+    __tablename__ = "dias_especiais"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dia: Mapped[date] = mapped_column(Date, unique=True)
+    abre: Mapped[time | None] = mapped_column(Time)
+    fecha: Mapped[time | None] = mapped_column(Time)
 
 
 class Historico(Base):

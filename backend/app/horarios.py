@@ -5,14 +5,14 @@ carros já estariam sendo lavados naquele intervalo. Se for menos que a CAPACIDA
 o horário está livre.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from .config import CAPACIDADE, FUSO, HORARIO_POR_DIA, INTERVALO_MINUTOS
-from .models import Agendamento, Servico
+from .models import Agendamento, DiaEspecial, Servico
 
 
 def agora() -> datetime:
@@ -37,10 +37,25 @@ def travar_agenda(db: Session) -> None:
     db.execute(text("SELECT pg_advisory_xact_lock(20261209)"))
 
 
+def texto_hora(t: time) -> str:
+    """time(18, 30) -> "18h30", time(7, 0) -> "7h"."""
+    return f"{t.hour}h" if t.minute == 0 else f"{t.hour}h{t.minute:02d}"
+
+
+def expediente(db: Session, dia: date) -> tuple[time, time] | None:
+    """(abre, fecha) do dia, ou None se estiver fechado.
+    Vale primeiro o que o dono marcou no site para aquele dia (trabalho extra ou folga);
+    se não marcou nada, vale o horário normal da semana (HORARIO_POR_DIA no config.py)."""
+    especial = db.scalar(select(DiaEspecial).where(DiaEspecial.dia == dia))
+    if especial is not None:
+        return (especial.abre, especial.fecha) if especial.abre and especial.fecha else None
+    return HORARIO_POR_DIA.get(dia.weekday())
+
+
 def horarios_livres(db: Session, dia: date, servico: Servico, ignorar: int | None = None) -> list[datetime]:
     """Horários em que o serviço cabe. ignorar = id de um agendamento que está sendo remarcado
     (ele não conta como ocupando a vaga dele mesmo)."""
-    horario = HORARIO_POR_DIA.get(dia.weekday())
+    horario = expediente(db, dia)
     if horario is None:  # dia fechado
         return []
 
