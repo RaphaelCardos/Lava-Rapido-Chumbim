@@ -14,6 +14,7 @@ Todas as rotas começam com /api/admin e só funcionam para quem está em telefo
   GET    /api/admin/servicos                          -> todos os serviços (até os desativados)
   POST   /api/admin/servicos                          -> serviço novo
   PUT    /api/admin/servicos/{id}                     -> muda preço, duração, descrição ou desativa
+  DELETE /api/admin/servicos/{id}                     -> exclui (só se não tiver carro marcado nele)
   GET    /api/admin/cupons                            -> cupons de desconto, com quantas vezes foram usados
   POST   /api/admin/cupons                            -> cupom novo
   PUT    /api/admin/cupons/{id}                       -> muda ou desativa um cupom
@@ -103,7 +104,7 @@ class EncaixeIn(BaseModel):
 @rotas.post("/agendamentos", response_model=ItemAgenda, status_code=201)
 def encaixar(dados: EncaixeIn, db: Session = Depends(get_db)):
     servico = db.get(Servico, dados.servico_id)
-    if servico is None:
+    if servico is None or servico.excluido:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
     inicio = dados.inicio.replace(tzinfo=None, second=0, microsecond=0)
     horarios.travar_agenda(db)
@@ -370,7 +371,7 @@ class ServicoIn(BaseModel):
 
 @rotas.get("/servicos", response_model=list[ServicoAdmin])
 def todos_os_servicos(db: Session = Depends(get_db)):
-    return db.scalars(select(Servico).order_by(Servico.preco_centavos)).all()
+    return db.scalars(select(Servico).where(~Servico.excluido).order_by(Servico.preco_centavos)).all()
 
 
 @rotas.post("/servicos", response_model=ServicoAdmin, status_code=201)
@@ -384,12 +385,39 @@ def criar_servico(dados: ServicoIn, db: Session = Depends(get_db)):
 @rotas.put("/servicos/{servico_id}", response_model=ServicoAdmin)
 def atualizar_servico(servico_id: int, dados: ServicoIn, db: Session = Depends(get_db)):
     servico = db.get(Servico, servico_id)
-    if servico is None:
+    if servico is None or servico.excluido:
         raise HTTPException(status_code=404, detail="Serviço não encontrado")
     for campo, valor in dados.model_dump().items():
         setattr(servico, campo, valor)
     db.commit()
     return servico
+
+
+@rotas.delete("/servicos/{servico_id}", status_code=204)
+def excluir_servico(servico_id: int, db: Session = Depends(get_db)):
+    """Exclui um serviço. Não deixa se ainda tiver carro marcado nele (altere ou cancele antes).
+    Ele some do Painel, do app e do site, mas a linha fica no banco: os agendamentos antigos e o
+    financeiro continuam com o nome e o preço da época, e a API não recria os serviços iniciais
+    (preparar_banco.py só cria quando a tabela está vazia)."""
+    servico = db.get(Servico, servico_id)
+    if servico is None or servico.excluido:
+        raise HTTPException(status_code=404, detail="Serviço não encontrado")
+    marcados = db.scalars(
+        select(Agendamento).where(
+            Agendamento.servico_id == servico_id,
+            Agendamento.status == "agendado",
+            Agendamento.inicio >= horarios.agora(),
+        )
+    ).all()
+    if marcados:
+        n = len(marcados)
+        raise HTTPException(
+            status_code=409,
+            detail=f"Esse serviço tem {n} agendamento{'s' if n > 1 else ''} marcado{'s' if n > 1 else ''}. "
+                   "Altere ou cancele na Agenda antes de excluir.",
+        )
+    servico.excluido, servico.ativo = True, False
+    db.commit()
 
 
 # ---------------------------------------------------------------------------

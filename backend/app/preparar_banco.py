@@ -17,6 +17,7 @@ from .models import Servico
 COLUNAS_NOVAS = [
     "ALTER TABLE servicos ADD COLUMN IF NOT EXISTS descricao VARCHAR(200) NOT NULL DEFAULT ''",
     "ALTER TABLE servicos ADD COLUMN IF NOT EXISTS icone VARCHAR(40) NOT NULL DEFAULT 'car-outline'",
+    "ALTER TABLE servicos ADD COLUMN IF NOT EXISTS excluido BOOLEAN NOT NULL DEFAULT FALSE",
     "ALTER TABLE servicos ADD COLUMN IF NOT EXISTS ativo BOOLEAN NOT NULL DEFAULT TRUE",
     "ALTER TABLE agendamentos ADD COLUMN IF NOT EXISTS cliente_id INTEGER REFERENCES clientes(id)",
     "CREATE INDEX IF NOT EXISTS ix_agendamentos_cliente_id ON agendamentos (cliente_id)",

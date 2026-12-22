@@ -1,4 +1,4 @@
-// Serviços: mudar preço, duração e descrição, criar serviço novo ou tirar do ar.
+// Serviços: mudar preço, duração e descrição, criar serviço novo, tirar do ar ou excluir.
 // O preço novo vale só para os próximos agendamentos (os antigos guardam o preço da época).
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 
@@ -40,8 +40,9 @@ export function PainelServicos() {
   return (
     <section className="pilha">
       <p className="suave">
-        Mudou o preço? Vale para os próximos agendamentos. Para tirar um serviço do app e do site sem
-        perder o histórico, desmarque "Aparece para os clientes".
+        Mudou o preço? Vale para os próximos agendamentos. Para esconder um serviço por um tempo,
+        desmarque "Aparece para os clientes". Para tirar de vez, use "Excluir serviço" (os agendamentos
+        antigos e o financeiro continuam com o nome dele).
       </p>
       {!criando && <Botao texto="Novo serviço" icone="add-circle-outline" variante="contorno" onClick={() => setCriando(true)} />}
       {criando && (
@@ -80,6 +81,11 @@ export function PainelServicos() {
                 setEditando(null)
               }}
               onCancelar={() => setEditando(null)}
+              onExcluir={async () => {
+                await admin.excluirServico(s.id)
+                setLista((l) => l?.filter((x) => x.id !== s.id) ?? null)
+                setEditando(null)
+              }}
             />
           ) : (
             <CartaoServico key={s.id} servico={s} onEditar={() => setEditando(s.id)} />
@@ -117,11 +123,12 @@ function CartaoServico({ servico: s, onEditar }: { servico: ServicoAdmin; onEdit
   )
 }
 
-function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
+function FormServico({ inicial, titulo, onSalvar, onCancelar, onExcluir }: {
   inicial: ServicoAdminIn
   titulo: string
   onSalvar: (dados: ServicoAdminIn) => Promise<void>
   onCancelar?: () => void
+  onExcluir?: () => Promise<void>
 }) {
   const [nome, setNome] = useState(inicial.nome)
   const [preco, setPreco] = useState(inicial.preco_centavos ? (inicial.preco_centavos / 100).toFixed(2).replace('.', ',') : '')
@@ -132,6 +139,21 @@ function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
   const [tentou, setTentou] = useState(false)
   const [salvando, setSalvando] = useState(false)
   const [erro, setErro] = useState('')
+  const [excluindo, setExcluindo] = useState(false)
+
+  async function excluir() {
+    if (!onExcluir) return
+    const texto = `Excluir o serviço "${inicial.nome}"?\n\nEle some do site, do app e do Painel. Os agendamentos antigos e o financeiro continuam com o nome dele. Não dá para desfazer.`
+    if (!window.confirm(texto)) return
+    setExcluindo(true)
+    setErro('')
+    try {
+      await onExcluir()
+    } catch (e) {
+      setErro((e as Error).message)
+      setExcluindo(false)
+    }
+  }
 
   const centavos = paraCentavos(preco)
   const minutos = Number(duracao)
@@ -202,6 +224,9 @@ function FormServico({ inicial, titulo, onSalvar, onCancelar }: {
         <Botao tipo="submit" texto="Salvar" icone="save-outline" carregando={salvando} />
         {onCancelar && <Botao texto="Cancelar" variante="contorno" onClick={onCancelar} />}
       </div>
+      {onExcluir && (
+        <Botao texto="Excluir serviço" icone="trash-outline" variante="perigo" carregando={excluindo} onClick={excluir} />
+      )}
     </form>
   )
 }

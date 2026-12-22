@@ -161,7 +161,9 @@ Quem entra no site com o telefone do dono (o mesmo do `WHATSAPP`, sem o 55) vê 
 - **Clientes:** todo mundo que tem conta ou já agendou, quanto gastou, lavagens, faltas e próxima visita.
   O botão *Agendamentos* abre os horários daquele cliente (próximos primeiro) com *Alterar*, *Cancelar*,
   *Concluído* e *Faltou*, iguais aos da Agenda.
-- **Serviços:** muda preço, duração, descrição e ícone, cria serviço novo ou tira do ar.
+- **Serviços:** muda preço, duração, descrição e ícone, cria serviço novo, tira do ar ou exclui.
+  *Excluir serviço* (dentro de *Editar*) não deixa se ainda tiver carro marcado nele; os agendamentos
+  antigos e o financeiro continuam com o nome dele.
   O preço fica guardado em cada agendamento, então mudar o preço não muda o histórico.
 
 Mais administradores: variável `ADMIN_TELEFONES` no Render (ex.: `28999998888,28988887777`).

@@ -366,3 +366,19 @@ def test_situacao_aberto_e_fechado(client, monkeypatch):
     assert client.get("/api/loja").json()["situacao"] == "Fechado · abre amanhã 7h"
     monkeypatch.setattr(horarios, "agora", lambda: datetime(2027, 1, 9, 6, 0))  # sábado 6h
     assert client.get("/api/loja").json()["situacao"] == "Fechado · abre hoje 7h"
+
+
+def test_admin_exclui_servico(client, monkeypatch):
+    adm = entrar_como_admin(client, monkeypatch)
+    ag = agendar(client, 3, f"{SABADO}T09:00:00").json()  # "Completa + cera" com carro marcado
+    url = "/api/admin/servicos/3"
+    assert client.delete(url).status_code == 401
+    r = client.delete(url, headers=adm)
+    assert r.status_code == 409 and "1 agendamento marcado" in r.json()["detail"]
+    # Cancelou o carro: agora exclui
+    client.delete(f"/api/admin/agendamentos/{ag['id']}", headers=adm)
+    assert client.delete(url, headers=adm).status_code == 204
+    assert 3 not in [s["id"] for s in client.get("/api/admin/servicos", headers=adm).json()]
+    assert 3 not in [s["id"] for s in client.get("/api/servicos").json()]
+    assert client.delete(url, headers=adm).status_code == 404
+    assert client.put(url, json={"nome": "Volta", "preco_centavos": 100, "duracao_minutos": 30}, headers=adm).status_code == 404

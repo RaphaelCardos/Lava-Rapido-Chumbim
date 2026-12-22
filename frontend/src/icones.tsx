@@ -61,6 +61,7 @@ import {
   sunnyOutline,
   thumbsUpOutline,
   timeOutline,
+  trashOutline,
   walletOutline,
   water,
   waterOutline,
@@ -76,7 +77,7 @@ const ICONES: Record<string, string> = {
   logoWhatsapp, moonOutline, openOutline, partlySunnyOutline, peopleOutline, personCircle,
   personOutline, personRemoveOutline, phonePortraitOutline, pricetagOutline, pricetagsOutline,
   qrCodeOutline, saveOutline, searchOutline, shieldCheckmarkOutline, snowOutline, sparklesOutline,
-  starOutline, statsChartOutline, sunnyOutline, thumbsUpOutline, timeOutline, walletOutline, water,
+  starOutline, statsChartOutline, sunnyOutline, thumbsUpOutline, timeOutline, trashOutline, walletOutline, water,
   waterOutline,
   // O Ionicons não tem moto: este é desenhado aqui (mesmo tamanho 512x512 dos outros).
   moto:

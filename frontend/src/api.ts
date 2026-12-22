@@ -261,6 +261,7 @@ export const admin = {
   criarServico: (dados: ServicoAdminIn) => chamar<ServicoAdmin>('/api/admin/servicos', json('POST', dados)),
   salvarServico: (id: number, dados: ServicoAdminIn) =>
     chamar<ServicoAdmin>(`/api/admin/servicos/${id}`, json('PUT', dados)),
+  excluirServico: (id: number) => chamar<void>(`/api/admin/servicos/${id}`, { method: 'DELETE' }),
   cupons: () => chamar<Cupom[]>('/api/admin/cupons'),
   criarCupom: (dados: CupomIn) => chamar<Cupom>('/api/admin/cupons', json('POST', dados)),
   salvarCupom: (id: number, dados: CupomIn) => chamar<Cupom>(`/api/admin/cupons/${id}`, json('PUT', dados)),

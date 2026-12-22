@@ -19,6 +19,8 @@ class Servico(Base):
     descricao: Mapped[str] = mapped_column(String(200), default="")
     icone: Mapped[str] = mapped_column(String(40), default="car-outline")  # nome do ícone no app
     ativo: Mapped[bool] = mapped_column(default=True)  # False = some do app sem apagar o histórico
+    # Excluído pelo dono no Painel: some de tudo, mas a linha fica para o histórico e o financeiro.
+    excluido: Mapped[bool] = mapped_column(default=False)
 
 
 class Cliente(Base):

@@ -238,7 +238,7 @@ img { display: block; }
   background: var(--erro-fundo); color: var(--erro);
   border-radius: var(--raio-pequeno); padding: 12px 14px;
 }
-.erro span { flex: 1; }
+.erro span:not(.icone) { flex: 1; }
 .aviso { color: var(--apoio); text-align: center; font-size: .9rem; }
 .carregando { display: flex; align-items: center; gap: 10px; color: var(--suave); padding: 8px 0; }
 .carregando .girando { color: var(--destaque); }
